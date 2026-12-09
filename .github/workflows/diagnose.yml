@@ -1,0 +1,11 @@
+name: diagnose
+on: workflow_dispatch
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for v in v4 v6; do for p in pc app; do
+            echo "== $p/$v"; curl -s -m 20 -w "\nHTTP %{http_code}\n" -H "X-API-Key: jobboerse-jobsuche" -A "JobRadar/1.0" \
+             "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/$p/$v/jobs?was=Business%20Development&wo=Ostercappeln&umkreis=60&size=3" | cut -c1-700
+          done; done
