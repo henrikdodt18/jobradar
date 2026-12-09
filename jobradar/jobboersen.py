@@ -10,8 +10,8 @@ from urllib.parse import quote_plus
 from . import geo, net
 
 BA_ENDPUNKTE = [
-    "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs",
     "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs",
+    "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs",
 ]
 BA_HEADER = {"X-API-Key": "jobboerse-jobsuche"}
 
@@ -19,6 +19,7 @@ BA_HEADER = {"X-API-Key": "jobboerse-jobsuche"}
 def ba_suche(begriff, ort, umkreis_km, tage=60, log=print, max_seiten=5):
     jobs = []
     for ep in BA_ENDPUNKTE:
+        jobs = []
         try:
             for seite in range(1, max_seiten + 1):
                 r = net.get(ep, headers=BA_HEADER, timeout=25, params={
@@ -26,29 +27,42 @@ def ba_suche(begriff, ort, umkreis_km, tage=60, log=print, max_seiten=5):
                     "angebotsart": 1, "veroeffentlichtseit": tage, "size": 100, "page": seite})
                 r.raise_for_status()
                 data = r.json()
-                liste = data.get("stellenangebote", []) or []
+                liste = data.get("ergebnisliste") or data.get("stellenangebote") or []
                 for s in liste:
-                    ao = s.get("arbeitsort") or {}
-                    ko = ao.get("koordinaten") or {}
-                    jobs.append({
-                        "titel": s.get("titel") or s.get("beruf", ""),
-                        "unternehmen": s.get("arbeitgeber", ""),
-                        "ort": ao.get("ort", ""),
-                        "lat": ko.get("lat"), "lon": ko.get("lon"),
-                        "url": s.get("externeUrl") or
-                               f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{s.get('refnr')}",
-                        "datum": (s.get("aktuelleVeroeffentlichungsdatum") or "")[:10],
-                        "text": s.get("beruf", ""),
-                        "quelle": "Arbeitsagentur",
-                        "domain": "",
-                    })
+                    jobs.append(_ba_eintrag(s))
                 if len(liste) < 100 or seite * 100 >= int(data.get("maxErgebnisse", 0) or 0):
                     break
             return jobs
         except Exception as e:
-            log(f"  Arbeitsagentur ({ep.rsplit('/', 2)[-2]}) Fehler bei '{begriff}': {e.__class__.__name__}")
+            code = getattr(getattr(e, "response", None), "status_code", "")
+            log(f"  Arbeitsagentur ({ep.rsplit('/', 2)[-2]}) Fehler bei '{begriff}': {e.__class__.__name__} {code}")
             continue
     return jobs
+
+
+def _ba_eintrag(s):
+    """Versteht das neue (v6) und das alte (v4) Antwortformat."""
+    if "stellenangebotsTitel" in s or "stellenlokationen" in s:
+        lok = (s.get("stellenlokationen") or [{}])[0]
+        adr = lok.get("adresse") or {}
+        ref = s.get("referenznummer", "")
+        return {
+            "titel": s.get("stellenangebotsTitel") or s.get("hauptberuf", ""),
+            "unternehmen": s.get("firma", ""), "ort": adr.get("ort", ""),
+            "lat": lok.get("breite"), "lon": lok.get("laenge"),
+            "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
+            "datum": (s.get("datumErsteVeroeffentlichung") or "")[:10],
+            "text": " ".join(s.get("alleBerufe") or []), "quelle": "Arbeitsagentur", "domain": "",
+        }
+    ao = s.get("arbeitsort") or {}
+    ko = ao.get("koordinaten") or {}
+    return {
+        "titel": s.get("titel") or s.get("beruf", ""), "unternehmen": s.get("arbeitgeber", ""),
+        "ort": ao.get("ort", ""), "lat": ko.get("lat"), "lon": ko.get("lon"),
+        "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{s.get('refnr')}",
+        "datum": (s.get("aktuelleVeroeffentlichungsdatum") or "")[:10],
+        "text": s.get("beruf", ""), "quelle": "Arbeitsagentur", "domain": "",
+    }
 
 
 def ba_alle(begriffe, ort, start, minuten, log=print):

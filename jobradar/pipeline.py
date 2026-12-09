@@ -1,4 +1,14 @@
-"""Kompletter Suchlauf: Ort -> Firmen -> Websites crawlen + Jobbörse -> bewerten -> Bericht."""
+"""Suchlauf: Ort -> Firmen -> Websites crawlen + Jobbörse -> bewerten -> Bericht.
+
+Für den Server ist der Lauf in drei Schritte geteilt, damit viele Rechner parallel crawlen:
+  vorbereiten()  -> Firmenliste + Arbeitsagentur-Treffer als JSON
+  crawle_teil()  -> ein Teil der Firmenliste (z.B. Teil 3 von 10)
+  abschliessen() -> alles zusammenführen, bewerten, Bericht
+lauf() macht alles in einem Rutsch (lokal / Streamlit).
+"""
+import json
+import os
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -6,49 +16,51 @@ from . import firmen as firmen_mod
 from . import geo, jobboersen, scoring, speicher
 
 
-def lauf(ort="Ostercappeln", minuten=50, begriffe=None, extra_begriffe=None,
-         mit_ba=True, mit_websites=True, mit_laeden=False, eigene_liste=None,
-         nur_eigene=False, max_firmen=None, threads=24, log=print, fortschritt=None):
-    t0 = time.time()
-    begriffe = begriffe or []
+def vorbereiten(ort, minuten, begriffe, mit_ba=True, mit_websites=True, mit_laeden=False,
+                eigene_liste=None, nur_eigene=False, max_firmen=None, log=print):
     log(f"Ort: {ort} – max. {minuten} min Fahrzeit")
     start = geo.geocode(ort)
     log(f"  Koordinaten: {start[0]:.4f}, {start[1]:.4f}")
-
-    jobs, statistik = [], {"firmen": 0, "mit_karriereseite": 0, "seiten": 0}
-
+    ba = []
     if mit_ba:
         log("1) Jobbörse der Bundesagentur für Arbeit …")
-        jobs += jobboersen.ba_alle(begriffe, ort, start, minuten, log)
-
+        ba = jobboersen.ba_alle(begriffe, ort, start, minuten, log)
+        log(f"  {len(ba)} Stellen der Arbeitsagentur innerhalb {minuten} min")
+    liste = []
     if mit_websites:
         log("2) Unternehmen im Umkreis ermitteln …")
         liste = firmen_mod.sammle(start, minuten, mit_laeden, eigene_liste, nur_eigene, log)
-        # Startliste & eigene Liste zuerst, dann nach Fahrzeit
         liste.sort(key=lambda f: (f["quelle"] == "OSM", f.get("fahrzeit") or 0))
         if max_firmen:
             liste = liste[:max_firmen]
-        statistik["firmen"] = len(liste)
-        log(f"3) Durchsuche {len(liste)} Firmenwebsites ({threads} parallel) …")
-        from .crawler import crawl_firma
-        fertig = 0
-        with ThreadPoolExecutor(max_workers=threads) as ex:
-            futs = {ex.submit(crawl_firma, f): f for f in liste}
-            for fu in as_completed(futs):
-                fertig += 1
-                f = futs[fu]
-                try:
-                    gef, seiten, karriere = fu.result()
-                    jobs += gef
-                    statistik["seiten"] += seiten
-                    statistik["mit_karriereseite"] += int(karriere)
-                except Exception as e:
-                    log(f"  Fehler bei {f['domain']}: {e.__class__.__name__}")
-                if fortschritt:
-                    fortschritt(fertig, len(liste), f["domain"])
-                if fertig % 100 == 0:
-                    log(f"  … {fertig}/{len(liste)} Websites, bisher {len(jobs)} Stellen")
+    return start, ba, liste
 
+
+def crawle_liste(liste, threads=24, log=print, fortschritt=None):
+    from .crawler import crawl_firma
+    jobs, stat = [], {"firmen": len(liste), "mit_karriereseite": 0, "seiten": 0}
+    log(f"3) Durchsuche {len(liste)} Firmenwebsites ({threads} parallel) …")
+    fertig = 0
+    with ThreadPoolExecutor(max_workers=threads) as ex:
+        futs = {ex.submit(crawl_firma, f): f for f in liste}
+        for fu in as_completed(futs):
+            fertig += 1
+            f = futs[fu]
+            try:
+                gef, seiten, karriere = fu.result()
+                jobs += gef
+                stat["seiten"] += seiten
+                stat["mit_karriereseite"] += int(karriere)
+            except Exception as e:
+                log(f"  Fehler bei {f['domain']}: {e.__class__.__name__}")
+            if fortschritt:
+                fortschritt(fertig, len(liste), f["domain"])
+            if fertig % 100 == 0:
+                log(f"  … {fertig}/{len(liste)} Websites, bisher {len(jobs)} Stellen")
+    return jobs, stat
+
+
+def abschliessen(jobs, stat, begriffe, ort, minuten, extra_begriffe=None, log=print):
     log("4) Bewerte Stellen …")
     for j in jobs:
         s, k, g = scoring.bewerte(j.get("titel", ""), j.get("text", ""), extra_begriffe)
@@ -56,19 +68,43 @@ def lauf(ort="Ostercappeln", minuten=50, begriffe=None, extra_begriffe=None,
     jobs = _dedupe(jobs)
     speicher.markiere_neu(jobs)
     jobs.sort(key=lambda j: (-j["score"], j.get("fahrzeit") or 999))
-    statistik["dauer_min"] = round((time.time() - t0) / 60, 1)
-    statistik["stellen"] = len(jobs)
-    statistik["top"] = sum(j["kategorie"] == "Top-Match" for j in jobs)
-    statistik["interessant"] = sum(j["kategorie"] == "Interessant" for j in jobs)
-    log(f"Fertig in {statistik['dauer_min']} min: {len(jobs)} Stellen, "
-        f"{statistik['top']} Top-Matches, {statistik['interessant']} interessant.")
+    stat["stellen"] = len(jobs)
+    stat["top"] = sum(j["kategorie"] == "Top-Match" for j in jobs)
+    stat["interessant"] = sum(j["kategorie"] == "Interessant" for j in jobs)
     links = jobboersen.such_links(begriffe[:12], ort, geo.max_luftlinie_km(minuten) / 1.2)
-    return jobs, statistik, links
+    log(f"Fertig: {len(jobs)} Stellen, {stat['top']} Top-Matches, {stat['interessant']} interessant.")
+    return jobs, stat, links
+
+
+def lauf(ort="Ostercappeln", minuten=50, begriffe=None, extra_begriffe=None,
+         mit_ba=True, mit_websites=True, mit_laeden=False, eigene_liste=None,
+         nur_eigene=False, max_firmen=None, threads=24, log=print, fortschritt=None):
+    t0 = time.time()
+    begriffe = begriffe or []
+    _, ba, liste = vorbereiten(ort, minuten, begriffe, mit_ba, mit_websites, mit_laeden,
+                               eigene_liste, nur_eigene, max_firmen, log)
+    jobs, stat = crawle_liste(liste, threads, log, fortschritt) if liste else \
+        ([], {"firmen": 0, "mit_karriereseite": 0, "seiten": 0})
+    jobs, stat, links = abschliessen(ba + jobs, stat, begriffe, ort, minuten, extra_begriffe, log)
+    stat["dauer_min"] = round((time.time() - t0) / 60, 1)
+    return jobs, stat, links
+
+
+# ---------- Hilfen für die verteilte Ausführung auf dem Server ----------
+
+def speichere_json(obj, pfad):
+    os.makedirs(os.path.dirname(pfad) or ".", exist_ok=True)
+    with open(pfad, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+
+
+def lade_json(pfad):
+    with open(pfad, encoding="utf-8") as f:
+        return json.load(f)
 
 
 def _dedupe(jobs):
     """Gleiche Stelle aus Arbeitsagentur und Firmenwebsite -> Firmenwebsite bevorzugen."""
-    import re
     beste = {}
     for j in jobs:
         firma = re.sub(r"(gmbh|co\.?|kg|se|ag|&|\+|\W)+", "", (j.get("unternehmen") or "").lower())[:12]

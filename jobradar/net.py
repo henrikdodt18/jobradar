@@ -17,7 +17,7 @@ def session() -> requests.Session:
     s = getattr(_local, "s", None)
     if s is None:
         s = requests.Session()
-        retry = Retry(total=2, backoff_factor=0.6, status_forcelist=(429, 500, 502, 503, 504),
+        retry = Retry(total=1, connect=1, read=0, backoff_factor=0.5, status_forcelist=(429, 500, 502, 503, 504),
                       allowed_methods=("GET", "POST"))
         ad = HTTPAdapter(max_retries=retry, pool_connections=4, pool_maxsize=8)
         s.mount("http://", ad)
@@ -40,7 +40,7 @@ def erlaubt(url: str) -> bool:
     if rp is None:
         rp = urllib.robotparser.RobotFileParser()
         try:
-            r = session().get(base + "/robots.txt", timeout=8)
+            r = session().get(base + "/robots.txt", timeout=(5, 6))
             if r.status_code == 200 and "text" in r.headers.get("content-type", "text"):
                 rp.parse(r.text.splitlines())
             else:
@@ -55,5 +55,5 @@ def erlaubt(url: str) -> bool:
         return True
 
 
-def get(url, timeout=12, **kw):
+def get(url, timeout=(6, 12), **kw):
     return session().get(url, timeout=timeout, **kw)

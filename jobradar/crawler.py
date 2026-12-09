@@ -8,6 +8,7 @@ Erkennt:
 """
 import json
 import re
+import time
 from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -39,6 +40,7 @@ TITEL_HINT_RX = re.compile(
     r"\(m/|\(w/|\(d/", re.I)
 
 MAX_SEITEN = 8
+ZEITBUDGET = 75  # Sekunden pro Website, damit hängende Seiten den Lauf nicht bremsen
 RATE_PFADE = ["/karriere", "/jobs", "/de/karriere", "/career", "/careers", "/stellenangebote",
               "/de/jobs", "/unternehmen/karriere"]
 
@@ -54,8 +56,17 @@ def _gleiche_firma(url, dom):
     return host == dom or host.endswith("." + dom)
 
 
+RAUSCH_RX = re.compile(
+    r"\s*(jetzt bewerben|mehr erfahren|zur stelle|details ansehen|weiterlesen|apply now|"
+    r"\d{1,2}\s+\w{3},?\s+\d{4}|\d{1,2}\.\d{1,2}\.\d{2,4}|\d{4}-\d{2}-\d{2}).*$", re.I)
+
+
 def _sauber(t):
-    t = re.sub(r"\s+", " ", t or "").strip(" -–|•·​")
+    t = re.sub(r"\s+", " ", t or "").strip(" -–|•·\u200b")
+    m = GENDER_RX.search(t)
+    if m and len(t) - m.end() > 25:  # Titel endet meist mit (m/w/d) – Rest ist Ort/Datum/Teaser
+        t = t[:m.end()]
+    t = RAUSCH_RX.sub("", t).strip(" -–|•·,")
     return t[:180]
 
 
@@ -178,7 +189,8 @@ def crawl_firma(firma, log=None):
     karriere_gefunden = False
     rate_versucht = False
 
-    while warteschlange and len(besucht) < MAX_SEITEN:
+    t0 = time.time()
+    while warteschlange and len(besucht) < MAX_SEITEN and time.time() - t0 < ZEITBUDGET:
         url, tiefe, ist_k = warteschlange.pop(0)
         if url in besucht:
             continue
