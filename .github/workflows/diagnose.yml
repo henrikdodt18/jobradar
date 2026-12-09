@@ -5,7 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for v in v4 v6; do for p in pc app; do
-            echo "== $p/$v"; curl -s -m 20 -w "\nHTTP %{http_code}\n" -H "X-API-Key: jobboerse-jobsuche" -A "JobRadar/1.0" \
-             "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/$p/$v/jobs?was=Business%20Development&wo=Ostercappeln&umkreis=60&size=3" | cut -c1-700
-          done; done
+          curl -s -m 20 -H "X-API-Key: jobboerse-jobsuche" -A "JobRadar/1.0" \
+           "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?was=Business%20Development&wo=Ostercappeln&umkreis=60&size=2&page=1&angebotsart=1&veroeffentlichtseit=60" > r.json
+          jq 'del(.ergebnisliste) ' r.json | head -40
+          jq '.ergebnisliste[0]' r.json
+          echo "== Parameter-Test page=2"; curl -s -m 20 -o /dev/null -w "%{http_code}\n" -H "X-API-Key: jobboerse-jobsuche" "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?was=Vertrieb&wo=Ostercappeln&umkreis=60&size=100&page=2"
