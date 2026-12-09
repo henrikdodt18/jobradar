@@ -85,7 +85,7 @@ out center tags;"""
     for ep in OVERPASS:
         try:
             log(f"  Overpass-Abfrage ({radius_km:.0f} km Luftlinie) über {urlparse(ep).netloc} …")
-            r = net.session().post(ep, data={"data": q}, timeout=660)
+            r = net.session().post(ep, data={"data": q}, timeout=660, headers=geo.OSM_HEADER)
             r.raise_for_status()
             data = r.json()
             break
