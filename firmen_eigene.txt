@@ -1,0 +1,2 @@
+# Eigene Firmen ergänzen: eine Zeile je Firma, Format "Name; https://website.de"
+# Diese werden IMMER durchsucht, egal ob sie in OpenStreetMap stehen.

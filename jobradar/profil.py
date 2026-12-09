@@ -1,0 +1,93 @@
+"""Suchprofil: Was passt zu Henrik? Hier kannst du Begriffe und Gewichte anpassen.
+
+Score-Logik: Jeder Treffer im Stellentitel (und schwächer in der Beschreibung)
+addiert/subtrahiert Punkte. >= 60 = Top-Match, >= 30 = Interessant.
+"""
+
+# Standard-Suchbegriffe für die Jobbörse der Bundesagentur für Arbeit
+# (dort laufen auch viele Anzeigen auf, die auf StepStone, Indeed & Co. stehen).
+SUCHBEGRIFFE = [
+    "Business Development",
+    "Business Developer",
+    "New Business",
+    "Sales Development",
+    "Sales Manager",
+    "Sales Representative",
+    "Key Account Manager",
+    "Vertriebsmanager",
+    "Strategischer Vertrieb",
+    "Vertrieb International",
+    "Export Manager",
+    "Area Sales Manager",
+    "Referent Geschäftsführung",
+    "Assistent der Geschäftsführung",
+    "Vorstandsreferent",
+    "Referent Unternehmensentwicklung",
+    "Unternehmensentwicklung",
+    "Corporate Development",
+    "Strategie",
+    "Inhouse Consultant",
+    "Trainee",
+    "Produktmanager",
+    "Marketing Manager",
+    "Projektmanager Vertrieb",
+    "Sales Operations",
+    "Market Intelligence",
+    "Channel Manager",
+    "Händlerentwicklung",
+    "Partner Manager",
+]
+
+# (Regex, Punkte) – geprüft im TITEL. Kleinschreibung, Umlaute bleiben.
+TITEL_GEWICHTE = [
+    # Kern: Business Development / strategischer Vertrieb
+    (r"business\s*develop", 60),
+    (r"new\s*business", 45),
+    (r"sales\s*develop", 50),
+    (r"geschäftsentwicklung|geschaeftsentwicklung", 55),
+    (r"corporate\s*develop|unternehmensentwicklung|strategische?\s*entwicklung", 55),
+    (r"strateg", 30),
+    (r"market\s*develop|marktentwicklung|markterschlie", 45),
+    (r"channel\s*manag|partner\s*manag|händler(netz|entwicklung|betreu)|dealer\s*(develop|manag)", 40),
+    (r"key\s*account|kam\b", 35),
+    (r"sales\s*(manager|representative|specialist|executive|operations|excellence)", 35),
+    (r"area\s*sales|regional\s*sales|export|international(e|er|es)?\s*(vertrieb|sales)|global\s*sales", 35),
+    (r"vertriebs(manager|ingenieur|referent|controller|projekt|strateg|entwickl|innendienst international)", 30),
+    (r"vertrieb|\bsales\b", 15),
+    # Nah an der Leitung
+    (r"referent(in)?\b.*(geschäftsführ|geschaeftsfuehr|vorstand|leitung|inhaber|gesellschafter|ceo|cfo|coo)", 60),
+    (r"(assistent|assistenz|assistant).*(geschäftsführ|geschaeftsfuehr|vorstand|ceo|leitung|gesellschafter|management)", 55),
+    (r"vorstandsreferent|executive\s*assistant|office\s*of\s*the\s*ceo|chief\s*of\s*staff|stabsstelle", 55),
+    (r"\breferent", 25),
+    (r"inhouse\s*consult|in-house\s*consult|interne?r?\s*berat", 45),
+    (r"trainee|young\s*professional|graduate|einstiegsprogramm", 40),
+    (r"produktmanag|product\s*manag|portfolio\s*manag", 25),
+    (r"marketing\s*manag|produktmarketing|product\s*marketing", 15),
+    (r"projektmanag|project\s*manag|pmo", 15),
+    (r"market\s*intelligence|marktanalys|marktforsch|competitive", 30),
+    (r"m&a|mergers|beteiligungs", 30),
+    (r"innovation", 20),
+    (r"controller|controlling|financial\s*analyst|corporate\s*finance", 10),
+    # Berufseinsteiger-Signale
+    (r"junior|einsteiger|berufseinstieg|absolvent|career\s*starter|entry", 15),
+    # Abwertungen
+    (r"senior|\bhead\s*of|\bleiter|leitung\b|director|direktor|bereichsleit|abteilungsleit|teamleit|lead\b|principal", -20),
+    (r"geschäftsführer\b|geschaeftsfuehrer\b|\bceo\b|\bcfo\b", -30),
+    (r"ausbildung|auszubildend|azubi|duales?\s*studium|praktik|werkstudent|abschlussarbeit|bachelorand|masterand|minijob|aushilfe|schüler", -80),
+    (r"fahrer|lager|kommission|monteur|mechaniker|elektriker|schlosser|schweiß|pflege|erzieher|verkäufer(in)?\b|kassier|reinigung|koch\b|servicekraft|helfer|produktionsmitarbeiter|maschinenbediener|zerspan|techniker|ingenieur(?!.*vertrieb)|entwickler(?!.*business)|software|developer(?!.*business)|arzt|therapeut|lehrer|call\s*center|telefon", -45),
+    (r"außendienst(?!.*(key|international))", -10),
+    (r"teilzeit|minijob", -10),
+]
+
+# Schwächere Signale in der Beschreibung (falls vorhanden)
+TEXT_GEWICHTE = [
+    (r"berufseinsteiger|berufsanfänger|absolvent|erste berufserfahrung", 10),
+    (r"betriebswirtschaft|bwl|wirtschaftswissenschaft", 5),
+    (r"international", 5),
+    (r"strateg", 5),
+    (r"geschäftsführung|geschaeftsfuehrung", 5),
+    (r"mehrjährige berufserfahrung|mindestens 5 jahre|langjährige", -10),
+]
+
+SCHWELLE_TOP = 60
+SCHWELLE_INTERESSANT = 30

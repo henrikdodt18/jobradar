@@ -1,0 +1,77 @@
+name: JobRadar-Suche
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"   # jeden Montag früh
+  workflow_dispatch:
+    inputs:
+      ort:
+        description: "Ort (Mittelpunkt der Suche)"
+        default: "Ostercappeln"
+        required: true
+      minuten:
+        description: "Max. Fahrzeit mit dem Auto (Minuten)"
+        default: "50"
+        required: true
+      begriffe:
+        description: "Eigene Suchbegriffe, durch Komma getrennt (leer = Standardprofil)"
+        default: ""
+        required: false
+      max_firmen:
+        description: "Max. Firmenwebsites (leer = alle, z.B. 200 für einen schnellen Test)"
+        default: ""
+        required: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: jobradar
+  cancel-in-progress: false
+
+jobs:
+  suche:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Suche ausführen
+        env:
+          JOBRADAR_NEUE_SUCHE: https://github.com/${{ github.repository }}/actions/workflows/jobradar.yml
+          ORT: ${{ github.event.inputs.ort || 'Ostercappeln' }}
+          MINUTEN: ${{ github.event.inputs.minuten || '50' }}
+          BEGRIFFE: ${{ github.event.inputs.begriffe }}
+          MAX_FIRMEN: ${{ github.event.inputs.max_firmen }}
+        run: |
+          ARGS=(--ort "$ORT" --minuten "$MINUTEN" --threads 32 --webseite seite)
+          [ -n "$BEGRIFFE" ] && ARGS+=(--begriffe "$BEGRIFFE")
+          [ -n "$MAX_FIRMEN" ] && ARGS+=(--max-firmen "$MAX_FIRMEN")
+          mkdir -p seite
+          set -o pipefail
+          python -u -m jobradar "${ARGS[@]}" 2>&1 | tee seite/protokoll.txt
+      - name: Gesehene Stellen merken (für NEU-Markierung)
+        run: |
+          git config user.name "jobradar-bot"
+          git config user.email "jobradar-bot@users.noreply.github.com"
+          git add -f jobradar.db
+          git commit -m "Suchlauf $(date +%F)" || true
+          git push || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jobradar-ergebnis
+          path: seite
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: seite
+      - id: deploy
+        uses: actions/deploy-pages@v4
