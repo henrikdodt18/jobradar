@@ -7,10 +7,10 @@ from datetime import datetime
 import pandas as pd
 
 SPALTEN = ["neu", "score", "kategorie", "titel", "unternehmen", "ort", "fahrzeit", "quelle",
-           "datum", "url", "erstmals_gesehen", "gruende"]
+           "datum", "url", "ki_begruendung", "erstmals_gesehen", "gruende"]
 NAMEN = {"neu": "Neu", "score": "Score", "kategorie": "Kategorie", "titel": "Stelle",
          "unternehmen": "Unternehmen", "ort": "Ort", "fahrzeit": "Fahrzeit (min)", "quelle": "Quelle",
-         "datum": "Veröffentlicht", "url": "Link", "erstmals_gesehen": "Erstmals gesehen",
+         "datum": "Veröffentlicht", "url": "Link", "erstmals_gesehen": "Erstmals gesehen", "ki_begruendung": "KI-Einschätzung",
          "gruende": "Warum dieser Score"}
 
 
@@ -70,7 +70,7 @@ table{{border-collapse:collapse;width:100%;background:#fff}} .wrap{{overflow-x:a
 th,td{{border-bottom:1px solid #eceff3;padding:6px 8px;text-align:left;font-size:14px;vertical-align:top}}
 th{{background:#eef1f5;cursor:pointer;position:sticky;top:0}}
 .Top-Match{{background:#e7f6ec}} .Interessant{{background:#fffbe6}}
-.neu{{background:#1f6feb;color:#fff;border-radius:4px;padding:1px 5px;font-size:11px}}
+\n.ki{{color:#5b6472;font-size:12.5px;margin-top:2px}}\n.neu{{background:#1f6feb;color:#fff;border-radius:4px;padding:1px 5px;font-size:11px}}
 details{{margin:18px 0}}
 </style></head><body>
 <h1>JobRadar</h1>
@@ -81,6 +81,7 @@ details{{margin:18px 0}}
 <div class="kpi"><b>{s.get('stellen',0)}</b>Stellen gesamt</div>
 <div class="kpi"><b>{s.get('firmen',0)}</b>Websites durchsucht</div>
 <div class="kpi"><b>{s.get('mit_karriereseite',0)}</b>mit Karriereseite</div>
+<div class="kpi"><b>{s.get('ki_bewertet',0)}</b>von KI gelesen</div>
 </div>
 <div class="ctl">
 <input id="q" placeholder="Filter: Titel, Firma, Ort …" size="34">
@@ -104,7 +105,7 @@ function r(){{
  rows.sort((a,b)=>{{const x=a[sk]??'',y=b[sk]??'';return (x>y?1:x<y?-1:0)*sd}});
  document.getElementById('anz').textContent=rows.length+' Stellen';
  document.querySelector('#t tbody').innerHTML=rows.map(j=>`<tr class="${{j.kategorie}}"><td title="${{esc(j.gruende)}}">${{j.score}}</td>
- <td>${{j.neu?'<span class="neu">NEU</span> ':''}}<a href="${{esc(j.url)}}" target="_blank">${{esc(j.titel)}}</a></td>
+ <td>${{j.neu?'<span class="neu">NEU</span> ':''}}<a href="${{esc(j.url)}}" target="_blank">${{esc(j.titel)}}</a>${{j.ki_begruendung?'<div class="ki">'+esc(j.ki_begruendung)+'</div>':''}}</td>
  <td>${{esc(j.unternehmen)}}</td><td>${{esc(j.ort)}}</td><td>${{j.fahrzeit==null?'':Math.round(j.fahrzeit)+' min'}}</td>
  <td>${{esc(j.quelle)}}</td><td>${{esc(j.datum)}}</td></tr>`).join('');
 }}

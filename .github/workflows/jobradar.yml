@@ -81,7 +81,7 @@ jobs:
     needs: [vorbereiten, crawlen]
     if: ${{ !cancelled() && needs.vorbereiten.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -95,6 +95,8 @@ jobs:
       - name: Bewerten und Ergebnisseite bauen
         env:
           JOBRADAR_NEUE_SUCHE: https://github.com/${{ github.repository }}/actions/workflows/jobradar.yml
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          JOBRADAR_MODELL: ${{ vars.JOBRADAR_MODELL || 'claude-opus-5-5' }}
         run: python -u -m jobradar abschluss --ordner arbeit --webseite seite
       - name: Gesehene Stellen merken (für NEU-Markierung)
         run: |

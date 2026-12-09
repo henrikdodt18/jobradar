@@ -4,3 +4,4 @@ lxml>=5.0
 pandas>=2.1
 openpyxl>=3.1
 streamlit>=1.35
+anthropic>=2.18

@@ -42,3 +42,10 @@ Die Fahrzeit wird über OpenStreetMap-Routing (OSRM) berechnet. Ist das nicht er
 Das Repository enthält einen GitHub-Workflow (`.github/workflows/jobradar.yml`):
 - Er sucht **jeden Montag** automatisch und stellt die Ergebnisse auf die GitHub-Pages-Seite des Repositorys.
 - **Neue Suche mit anderem Ort/Radius:** Auf GitHub unter *Actions → JobRadar-Suche → Run workflow* Ort und Minuten eintragen und starten. Nach 20–60 Minuten ist die Seite aktualisiert.
+
+## Stellenbeschreibungen lesen (KI)
+Für die aussichtsreichsten Stellen (bis zu 1.200 je Lauf) lädt JobRadar den Anzeigentext. Ist auf GitHub das Secret
+`ANTHROPIC_API_KEY` hinterlegt (Settings → Secrets and variables → Actions → New repository secret), bewertet
+Claude jede dieser Stellen gegen das Profil in `jobradar/profil.py` (KI_PROFIL) mit 0–100 Punkten und einem Satz
+Begründung. Ohne Schlüssel läuft alles weiter, dann bewerten Regeln Titel und Beschreibung.
+Modell wechseln: Repository-Variable `JOBRADAR_MODELL` setzen (Standard `claude-opus-5-5`).

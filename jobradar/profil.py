@@ -41,7 +41,7 @@ SUCHBEGRIFFE = [
 # (Regex, Punkte) – geprüft im TITEL. Kleinschreibung, Umlaute bleiben.
 TITEL_GEWICHTE = [
     # Kern: Business Development / strategischer Vertrieb
-    (r"business\s*develop", 60),
+    (r"business\s*develop", 75),
     (r"new\s*business", 45),
     (r"sales\s*develop", 50),
     (r"geschäftsentwicklung|geschaeftsentwicklung", 55),
@@ -53,7 +53,9 @@ TITEL_GEWICHTE = [
     (r"sales\s*(manager|representative|specialist|executive|operations|excellence)", 35),
     (r"area\s*sales|regional\s*sales|export|international(e|er|es)?\s*(vertrieb|sales)|global\s*sales", 35),
     (r"vertriebs(manager|ingenieur|referent|controller|projekt|strateg|entwickl|innendienst international)", 30),
-    (r"vertrieb|\bsales\b", 15),
+    (r"vertrieb|\bsales\b|verkaufsleit|absatz", 30),
+    (r"account\s*manag|kundenbetreu|customer\s*success|business\s*analyst", 25),
+    (r"inside\s*sales|innendienst|sales\s*support|vertriebsassist|vertriebskoordin|auftragsabwicklung", 10),
     # Nah an der Leitung
     (r"referent(in)?\b.*(geschäftsführ|geschaeftsfuehr|vorstand|leitung|inhaber|gesellschafter|ceo|cfo|coo)", 60),
     (r"(assistent|assistenz|assistant).*(geschäftsführ|geschaeftsfuehr|vorstand|ceo|leitung|gesellschafter|management)", 55),
@@ -75,12 +77,14 @@ TITEL_GEWICHTE = [
     (r"geschäftsführer\b|geschaeftsfuehrer\b|\bceo\b|\bcfo\b", -30),
     (r"ausbildung|auszubildend|azubi|duales?\s*studium|praktik|werkstudent|abschlussarbeit|bachelorand|masterand|minijob|aushilfe|schüler", -80),
     (r"fahrer|lager|kommission|monteur|mechaniker|elektriker|schlosser|schweiß|pflege|erzieher|verkäufer(in)?\b|kassier|reinigung|koch\b|servicekraft|helfer|produktionsmitarbeiter|maschinenbediener|zerspan|techniker|ingenieur(?!.*vertrieb)|entwickler(?!.*business)|software|developer(?!.*business)|arzt|therapeut|lehrer|call\s*center|telefon", -45),
-    (r"außendienst(?!.*(key|international))", -10),
+    (r"außendienst|aussendienst|gebietsverkauf", 5),
     (r"teilzeit|minijob", -10),
 ]
 
 # Schwächere Signale in der Beschreibung (falls vorhanden)
 TEXT_GEWICHTE = [
+    (r"vertrieb|sales|kundenakquise|neukunden|marktanalys|wettbewerbsanalys", 5),
+    (r"händler|distribut|partnernetz", 5),
     (r"berufseinsteiger|berufsanfänger|absolvent|erste berufserfahrung", 10),
     (r"betriebswirtschaft|bwl|wirtschaftswissenschaft", 5),
     (r"international", 5),
@@ -88,6 +92,22 @@ TEXT_GEWICHTE = [
     (r"geschäftsführung|geschaeftsfuehrung", 5),
     (r"mehrjährige berufserfahrung|mindestens 5 jahre|langjährige", -10),
 ]
+
+# Kurzprofil für die KI-Bewertung der Stellenbeschreibungen (keine Namen/Adressen – das Repository ist öffentlich)
+KI_PROFIL = """Berufseinsteiger (Abschluss Bachelor Betriebswirtschaft und Management, Hochschule Osnabrück,
+Vertiefung Corporate Finance). Vorher abgeschlossene Ausbildung zum Industriekaufmann bei einem mittelständischen
+Industrieunternehmen (sieben Abteilungen durchlaufen, u.a. Vertriebsinnendienst und Finanzbuchhaltung, erste
+Vertriebserfahrung). Aktuell Praktikant/Bachelorand im Sales Development eines internationalen Maschinenbauers:
+strategische Weiterentwicklung des internationalen Händlernetzes, Wettbewerbs-, Markt- und Händleranalysen für den
+Director Sales, Bachelorarbeit mit Projektverantwortung für ein neues Bonussystem für Global Sales und After Sales.
+Gruppenleiter im Ehrenamt, Mannschaftssport. Reisebereit, auch international.
+
+Gesucht: strategische, zukunftsorientierte Einstiegsrollen mit Entwicklungsperspektive – Business Development,
+New Business, strategischer bzw. internationaler Vertrieb, Key Account / Sales Manager, Marktentwicklung,
+Händler-/Partnermanagement, außerdem Rollen nah an der Leitung (Referent/Assistenz der Geschäftsführung,
+Vorstandsreferent, Unternehmensentwicklung, Inhouse Consulting, Trainee). Vertrieb allgemein ist ebenfalls
+interessant, wenn er Entwicklung bietet. Weniger passend: reine Sachbearbeitung ohne Perspektive, technische
+Spezialistenrollen, Stellen mit vielen Jahren geforderter Berufserfahrung, Ausbildung/Praktikum/Werkstudent."""
 
 SCHWELLE_TOP = 60
 SCHWELLE_INTERESSANT = 30

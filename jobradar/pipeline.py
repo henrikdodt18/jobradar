@@ -68,12 +68,31 @@ def crawle_liste(liste, threads=24, log=print, fortschritt=None, max_minuten=Non
     return jobs, stat
 
 
-def abschliessen(jobs, stat, begriffe, ort, minuten, extra_begriffe=None, log=print):
+def abschliessen(jobs, stat, begriffe, ort, minuten, extra_begriffe=None, log=print,
+                 lese_beschreibungen=True):
+    from . import ki
     log("4) Bewerte Stellen …")
-    for j in jobs:
-        s, k, g = scoring.bewerte(j.get("titel", ""), j.get("text", ""), extra_begriffe)
-        j["score"], j["kategorie"], j["gruende"] = s, k, g
+
+    def regeln():
+        for j in jobs:
+            s, k, g = scoring.bewerte(j.get("titel", ""), j.get("text", ""), extra_begriffe)
+            j["score"], j["kategorie"], j["gruende"] = s, k, g
+
+    regeln()
     jobs = _dedupe(jobs)
+    if lese_beschreibungen:
+        n = ki.beschreibungen_laden(jobs, log)
+        log(f"  {n} Beschreibungen gelesen")
+        regeln()
+        n_ki = ki.ki_bewerten(jobs, log)
+        stat["ki_bewertet"] = n_ki
+        for j in jobs:
+            if j.get("ki_passung") is not None:
+                p = j["ki_passung"]
+                j["regel_score"] = j["score"]
+                j["score"] = p
+                j["kategorie"] = ("Top-Match" if p >= 70 else "Interessant" if p >= 45
+                                  else "Vielleicht" if p >= 25 else "Unpassend")
     speicher.markiere_neu(jobs)
     jobs.sort(key=lambda j: (-j["score"], j.get("fahrzeit") or 999))
     stat["stellen"] = len(jobs)
