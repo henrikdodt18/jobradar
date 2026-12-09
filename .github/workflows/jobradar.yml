@@ -60,7 +60,7 @@ jobs:
   crawlen:
     needs: vorbereiten
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: vorbereitung, path: arbeit }
       - name: Websites durchsuchen (Teil ${{ matrix.teil }})
-        run: python -u -m jobradar crawlen --teil ${{ matrix.teil }} --teile $TEILE --ordner arbeit --threads 48
+        run: python -u -m jobradar crawlen --teil ${{ matrix.teil }} --teile $TEILE --ordner arbeit --threads 48 --max-minuten 35
       - uses: actions/upload-artifact@v4
         with: { name: "teil-${{ matrix.teil }}", path: "arbeit/teil_*.json", retention-days: 3 }
 

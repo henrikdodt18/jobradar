@@ -55,5 +55,38 @@ def erlaubt(url: str) -> bool:
         return True
 
 
-def get(url, timeout=(6, 12), **kw):
-    return session().get(url, timeout=timeout, **kw)
+MAX_BYTES = 3_000_000
+
+
+class _Antwort:
+    """Schlanke Antwort mit begrenzter Größe und harter Gesamtzeit."""
+    def __init__(self, r, content):
+        self.status_code, self.headers, self.url, self.content = r.status_code, r.headers, r.url, content
+        self.encoding = r.encoding
+
+    @property
+    def text(self):
+        return self.content.decode(self.encoding or "utf-8", errors="replace")
+
+    def json(self):
+        import json
+        return json.loads(self.content)
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import requests
+            raise requests.HTTPError(f"HTTP {self.status_code}", response=self)
+
+
+def get(url, timeout=(6, 12), max_sekunden=25, **kw):
+    """GET mit Größenlimit und harter Gesamtzeit (gegen hängende/riesige Antworten)."""
+    import time
+    t0 = time.time()
+    with session().get(url, timeout=timeout, stream=True, **kw) as r:
+        teile, n = [], 0
+        for chunk in r.iter_content(64 * 1024):
+            teile.append(chunk)
+            n += len(chunk)
+            if n > MAX_BYTES or time.time() - t0 > max_sekunden:
+                break
+        return _Antwort(r, b"".join(teile))

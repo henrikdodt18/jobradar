@@ -69,12 +69,14 @@ def cmd_crawlen(argv):
     ap.add_argument("--teile", type=int, required=True)
     ap.add_argument("--ordner", default="arbeit")
     ap.add_argument("--threads", type=int, default=48)
+    ap.add_argument("--max-minuten", type=float, default=35)
     a = ap.parse_args(argv)
     liste = pipeline.lade_json(os.path.join(a.ordner, "firmen.json"))
     teil = liste[a.teil::a.teile]  # reihum verteilt -> gleichmäßige Mischung
-    jobs, stat = pipeline.crawle_liste(teil, a.threads)
+    jobs, stat = pipeline.crawle_liste(teil, a.threads, max_minuten=a.max_minuten)
     pipeline.speichere_json({"jobs": jobs, "stat": stat}, os.path.join(a.ordner, f"teil_{a.teil:02d}.json"))
-    print(f"Teil {a.teil + 1}/{a.teile}: {len(teil)} Websites, {len(jobs)} Stellen")
+    print(f"Teil {a.teil + 1}/{a.teile}: {len(teil)} Websites, {len(jobs)} Stellen", flush=True)
+    os._exit(0)  # hängende Threads nicht abwarten
 
 
 def cmd_abschluss(argv):

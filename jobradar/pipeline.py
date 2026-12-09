@@ -36,14 +36,17 @@ def vorbereiten(ort, minuten, begriffe, mit_ba=True, mit_websites=True, mit_laed
     return start, ba, liste
 
 
-def crawle_liste(liste, threads=24, log=print, fortschritt=None):
+def crawle_liste(liste, threads=24, log=print, fortschritt=None, max_minuten=None):
+    """Crawlt alle Firmen parallel. max_minuten: danach abbrechen und Bisheriges zurückgeben."""
+    from concurrent.futures import TimeoutError as FutTimeout
     from .crawler import crawl_firma
-    jobs, stat = [], {"firmen": len(liste), "mit_karriereseite": 0, "seiten": 0}
+    jobs, stat = [], {"firmen": len(liste), "mit_karriereseite": 0, "seiten": 0, "abgebrochen": 0}
     log(f"3) Durchsuche {len(liste)} Firmenwebsites ({threads} parallel) …")
     fertig = 0
-    with ThreadPoolExecutor(max_workers=threads) as ex:
-        futs = {ex.submit(crawl_firma, f): f for f in liste}
-        for fu in as_completed(futs):
+    ex = ThreadPoolExecutor(max_workers=threads)
+    futs = {ex.submit(crawl_firma, f): f for f in liste}
+    try:
+        for fu in as_completed(futs, timeout=max_minuten * 60 if max_minuten else None):
             fertig += 1
             f = futs[fu]
             try:
@@ -57,6 +60,11 @@ def crawle_liste(liste, threads=24, log=print, fortschritt=None):
                 fortschritt(fertig, len(liste), f["domain"])
             if fertig % 100 == 0:
                 log(f"  … {fertig}/{len(liste)} Websites, bisher {len(jobs)} Stellen")
+    except FutTimeout:
+        offen = [futs[f]["domain"] for f in futs if not f.done()]
+        stat["abgebrochen"] = len(offen)
+        log(f"  Zeitlimit erreicht – {len(offen)} Websites übersprungen: {', '.join(offen[:20])}")
+    ex.shutdown(wait=False, cancel_futures=True)
     return jobs, stat
 
 
