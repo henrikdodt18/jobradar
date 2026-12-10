@@ -99,7 +99,7 @@ TITEL_GEWICHTE = [
     # Steuer-/Prüfungsberatung: nur mit Deal-/M&A-Bezug interessant (der bekommt oben +50)
     (r"steuer|\btax\b|transfer\s*pricing|audit|wirtschaftsprüf|prüfungsassist", -15),
     # Private Equity, M&A, Corporate Finance, Beteiligungen
-    (r"private\s*equity|venture\s*capital|\bm\s*&\s*a\b|mergers|transaction|deal\s*advisory|"
+    (r"private\s*equity|\bdeals?\b|venture\s*capital|\bm\s*&\s*a\b|mergers|transaction|deal\s*advisory|"
      r"financial\s*advisory|corporate\s*finance|beteiligungs|unternehmensbewertung|valuation|"
      r"investment\s*(analyst|associate|manager)|portfolio\s*(analyst|associate)", 50),
     (r"\bassociate\b|\banalyst\b", 15),
