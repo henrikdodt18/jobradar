@@ -1,33 +1,17 @@
-import re, json
-from bs4 import BeautifulSoup
-from jobradar import net
-for u in ["https://berufseinsteiger-bk-international.career.softgarden.de/de/",
-          "https://profis-bk-international.career.softgarden.de/de/",
-          "https://jobs.freudenberg.com/freudenberg/?company=FPM",
-          "https://www.mehlerheytex.com/en/about-us/career",
-          "https://jobs.piepenbrock.de/jobsuche/"]:
-    try:
-        r = net.get(u); t = r.content.decode("utf-8", "replace")
-    except Exception as e:
-        print("ERR", u, e); continue
-    s = BeautifulSoup(t, "lxml")
-    print(f"\n##### {u} -> {r.status_code} {r.url} len={len(t)}")
-    print("TITLE", s.title.string if s.title else "")
-    links = [(a.get_text(" ", strip=True)[:70], a["href"][:140]) for a in s.find_all("a", href=True)]
-    for x in links:
-        if re.search(r"job|stelle|career|karriere|position|vacanc", x[1], re.I): print("  A", x)
-    for m in sorted(set(re.findall(r"https?://[^\"' <>]*(?:api|json|feed|rss|xml|jobs?)[^\"' <>]*", t)))[:25]: print("  URL", m[:160])
-    for sc in s.find_all("script", src=True)[:15]: print("  SCRIPT", sc["src"][:150])
-    i = t.find("m/w/d"); print("  m/w/d-Kontext:", t[max(0,i-300):i+100].replace("\n"," ") if i>=0 else "keins")
-    i = t.lower().find("business development"); print("  BD-Kontext:", t[max(0,i-300):i+200].replace("\n"," ") if i>=0 else "keins")
-for u in ["https://berufseinsteiger-bk-international.career.softgarden.de/de/?format=json",
-          "https://bk-international.softgarden.io/de/widgets/jobs",
-          "https://jobs.freudenberg.com/freudenberg/search/?q=heytex",
-          "https://jobs.freudenberg.com/search/?q=Business+Development&locationsearch=Bramsche",
-          "https://www.heytex.com/de/karriere", "https://www.heytex.com/karriere"]:
-    try:
-        r = net.get(u); t = r.content.decode("utf-8","replace"); print(f"\n##### {u} -> {r.status_code} {r.url} len={len(t)}")
-        for m in re.findall(r"[^<>]{0,80}(?:m/w/d|w/m/d|Business Development)[^<>]{0,80}", t)[:15]: print("   T", m.strip()[:160])
-        for a in BeautifulSoup(t,"lxml").find_all("a", href=True):
-            if re.search(r"job", a["href"], re.I) and len(a.get_text(strip=True))>8: print("   A", a.get_text(" ",strip=True)[:70], "|", a["href"][:130])
-    except Exception as e: print("ERR", u, e)
+import json, base64
+from jobradar import net, geo, jobboersen
+r = net.get("https://berufseinsteiger-bk-international.career.softgarden.de/jobs.feed.json")
+print("FEED", r.status_code, r.headers.get("content-type"))
+d = r.json(); print("TYP", type(d).__name__, (list(d.keys()) if isinstance(d, dict) else len(d)))
+items = d if isinstance(d, list) else (d.get("items") or d.get("jobs") or d.get("data") or [])
+print("ANZAHL", len(items)); 
+if items: print(json.dumps(items[0], ensure_ascii=False, indent=1)[:2500])
+for it in items[:40]:
+    print(" -", (it.get("title") or it.get("name") or "")[:90], "|", it.get("url") or it.get("link") or it.get("id"))
+start = (52.3520, 8.2270)
+print("FAHRZEIT Lengerich Rahestr.", geo.fahrzeiten(start, [(52.1849, 7.8601), (52.1750, 7.8667)]))
+for ref in ["16274-0068647223-S", "13103-3148223_4091945-S"]:
+    u = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/" + base64.b64encode(ref.encode()).decode()
+    r = net.get(u, headers=jobboersen.BA_HEADER); j = r.json()
+    print("\nDETAIL", ref, r.status_code, sorted(j.keys()))
+    print((j.get("stellenangebotsBeschreibung") or "")[:3000])
