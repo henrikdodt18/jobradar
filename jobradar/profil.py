@@ -36,6 +36,27 @@ SUCHBEGRIFFE = [
     "Channel Manager",
     "Händlerentwicklung",
     "Partner Manager",
+    # Beratung (Big Four und andere Unternehmensberatungen)
+    "Consultant",
+    "Unternehmensberatung",
+    "Unternehmensberater",
+    "Management Consultant",
+    "Strategy Consultant",
+    "Strategieberatung",
+    "Business Consultant",
+    "Junior Consultant",
+    # Private Equity, M&A, Corporate Finance
+    "Private Equity",
+    "M&A",
+    "Mergers Acquisitions",
+    "Transaction Services",
+    "Deal Advisory",
+    "Corporate Finance",
+    "Beteiligungsmanagement",
+    "Investment Manager",
+    "Investment Analyst",
+    "Unternehmensbewertung",
+    "Associate",
 ]
 
 # (Regex, Punkte) – geprüft im TITEL. Kleinschreibung, Umlaute bleiben.
@@ -68,9 +89,18 @@ TITEL_GEWICHTE = [
     (r"marketing\s*manag|produktmarketing|product\s*marketing", 15),
     (r"projektmanag|project\s*manag|pmo", 15),
     (r"market\s*intelligence|marktanalys|marktforsch|competitive", 30),
-    (r"m&a|mergers|beteiligungs", 30),
+    # Beratung: Management-/Strategie-/Unternehmensberatung (IT-/SAP-Berater siehe Abwertung unten)
+    (r"(?<!inhouse )(?<!in-house )(?<!it-inhouse )consultant|consulting|unternehmensberat|managementberat|"
+     r"strategieberat|business\s*analyst|transformation", 40),
+    (r"(sap|\bit|software|cloud|cyber|security|daten|data|netzwerk|network|devops|crm|erp|microsoft|m365|"
+     r"salesforce|informationssicherheit|datenschutz)[\s-]*(inhouse\s*)?(consult|berat)", -30),
+    # Private Equity, M&A, Corporate Finance, Beteiligungen
+    (r"private\s*equity|venture\s*capital|\bm\s*&\s*a\b|mergers|transaction|deal\s*advisory|"
+     r"financial\s*advisory|corporate\s*finance|beteiligungs|unternehmensbewertung|valuation|"
+     r"investment\s*(analyst|associate|manager)|portfolio\s*(analyst|associate)", 50),
+    (r"\bassociate\b|\banalyst\b", 15),
     (r"innovation", 20),
-    (r"controller|controlling|financial\s*analyst|corporate\s*finance", 10),
+    (r"controller|controlling|financial\s*analyst", 10),
     # Berufseinsteiger-Signale
     (r"junior|einsteiger|berufseinstieg|absolvent|career\s*starter|entry", 15),
     # Abwertungen
@@ -89,6 +119,8 @@ TEXT_GEWICHTE = [
     (r"international", 5),
     (r"strateg", 5),
     (r"geschäftsführung|geschaeftsfuehrung", 5),
+    (r"unternehmensberatung|management consulting|strategieberatung|private equity|portfoliounternehmen|"
+     r"transaktion|due diligence", 5),
     (r"mehrjährige berufserfahrung|mindestens 5 jahre|langjährige", -10),
 ]
 
@@ -104,7 +136,10 @@ Gruppenleiter im Ehrenamt, Mannschaftssport. Reisebereit, auch international.
 Gesucht: strategische, zukunftsorientierte Einstiegsrollen mit Entwicklungsperspektive – Business Development,
 New Business, strategischer bzw. internationaler Vertrieb, Key Account / Sales Manager, Marktentwicklung,
 Händler-/Partnermanagement, außerdem Rollen nah an der Leitung (Referent/Assistenz der Geschäftsführung,
-Vorstandsreferent, Unternehmensentwicklung, Inhouse Consulting, Trainee).
+Vorstandsreferent, Unternehmensentwicklung, Inhouse Consulting, Trainee). Ebenfalls gesucht: Einstieg in
+die Beratung (Big Four und andere Management-/Strategie-/Unternehmensberatungen, z.B. Consultant, Associate,
+Deal Advisory/Transaction Services) sowie Private Equity, M&A, Beteiligungsmanagement und Corporate Finance
+(passt zur Vertiefung Corporate Finance). Reine IT-/SAP-Beratung passt nicht.
 Die Stelle muss zum akademischen Bildungsweg passen: Tätigkeiten, die man auch mit einer kaufmännischen
 Ausbildung ausüben kann (Vertriebsinnendienst, Sachbearbeitung, Auftragsabwicklung, Kundenservice, operativer
 Verkauf ohne strategischen Anteil), passen NICHT und bekommen höchstens 30 Punkte. Ebenfalls unpassend:

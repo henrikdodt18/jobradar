@@ -45,7 +45,9 @@ VERMITTLER_FIRMA = re.compile(
     r"personal(service|dienst|management|beratung|partner|vermittlung|leasing)|zeitarbeit|staffing|"
     r"recruit|headhunt|executive search|\bhays\b|randstad|adecco|manpower|orizon|\bdis ag\b|amadeus fire|"
     r"robert half|page personnel|michael page|gi group|tempton|persona service|jobactive|avanti|primegate|"
-    r"eurojob|hinnenthal|kienbaum|rundstedt|i-potentials|experteer|consulting\b.*\b(personal|hr)\b|"
+    r"eurojob|hinnenthal|gulp\b|solcom|etengo|westhouse|computer futures|sthree|darwin recruitment|"
+    r"harvey nash|modis|akkodis|ferchau|brunel|expertum|bindan|piening|timepartner|start ?people|"
+    r"trenkwalder|jobs in time|dekra arbeit|unique personal|consultnet|freelancermap|kienbaum|rundstedt|i-potentials|experteer|consulting\b.*\b(personal|hr)\b|"
     r"\bhr[- ]?(consult|partner|service)|talent(s|partner| solutions)|jobs?\s*gmbh|karriere\s*gmbh", re.I)
 VERMITTLER_TEXT = re.compile(
     r"(für|im auftrag) (unseres|eines|unserer) (kunden|mandanten|klienten|auftraggeber)\b|"
