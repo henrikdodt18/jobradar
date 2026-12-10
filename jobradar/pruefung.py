@@ -53,7 +53,7 @@ VERMITTLER_TEXT = re.compile(
     r"(für|im auftrag) (unseres|eines|unserer) (kunden|mandanten|klienten|auftraggeber)\b|"
     r"\bunser(e[mn]?)? (kunde|mandant|auftraggeber|klient)\b|"
     r"für unseren (kunden|mandanten),? (ein|eine|einen|einem|das|die|der|mit sitz)\b|"
-    r"personalvermittlung|personalberatung|personaldienstleist|(?<!keine )arbeitnehmerüberlassung|"
+    r"personalvermittlung|personaldienstleist|(?<!keine )arbeitnehmerüberlassung|"
     r"(?<!keine )arbeitnehmerueberlassung|direktvermittlung|headhunt|executive search|"
     r"im rahmen (der|einer) (arbeitnehmerüberlassung|personalvermittlung)", re.I)
 
@@ -64,6 +64,15 @@ FERN = re.compile(
     r"\b(berlin|hamburg|münchen|muenchen|köln|koeln|düsseldorf|duesseldorf|duisburg|dortmund|"
     r"frankfurt|stuttgart|leipzig|dresden|hannover|bremen|nürnberg|mannheim|karlsruhe|mechernich|"
     r"magstadt|kassel|aachen|bonn|wien|zürich|amsterdam)\b", re.I)
+
+
+# Seriöse Beratungen/Prüfungsgesellschaften: deren Texte erwähnen oft "Mandanten" oder eigene
+# Personalberatungs-Sparten – das macht sie nicht zum Personalvermittler.
+BERATUNG = re.compile(
+    r"pricewaterhouse|\bpwc\b|kpmg|deloitte|ernst\s*&\s*young|\bey\b|\bbdo\b|baker tilly|grant thornton|forvis|"
+    r"mazars|\brsm\b|ecovis|\bpkf\b|rödl|roedl|ebner stolz|warth|mckinsey|boston consulting|\bbcg\b|\bbain\b|"
+    r"roland berger|oliver wyman|accenture|capgemini|simon[- ]kucher|horváth|horvath|porsche consulting|"
+    r"schwerdtfeger|kpmg|dornbach|ETL\b", re.I)
 
 
 def _saetze(text):
@@ -81,7 +90,7 @@ def pruefe(j):
         return False, ["✗ Standort außerhalb des Umkreises"]
     if VERSICHERUNG_FIRMA.search(firma) or VERSICHERUNG_TITEL.search(titel):
         return False, ["✗ Versicherung/Finanzvertrieb"]
-    if VERMITTLER_FIRMA.search(firma) or VERMITTLER_TEXT.search(text[:6000]):
+    if VERMITTLER_FIRMA.search(firma) or (not BERATUNG.search(firma) and VERMITTLER_TEXT.search(text[:6000])):
         return False, ["✗ Personalvermittler/Zeitarbeit"]
 
     if len(text) < 300:
@@ -95,6 +104,8 @@ def pruefe(j):
 
     einsteiger = bool(EINSTEIGER.search(text) or EINSTEIGER.search(titel))
     for satz in _saetze(text):
+        if re.search(r"\bsenior|als manager|\bmanager[- ]ebene|für die (position|rolle) als (senior|manager)", satz, re.I):
+            continue  # Anforderungen für höhere Einstiegsstufen (z.B. "Als Senior Consultant …")
         if ERFAHRUNG.search(satz) and not WEICH.search(satz):
             if einsteiger:
                 break  # Anzeige spricht ausdrücklich auch Einsteiger an

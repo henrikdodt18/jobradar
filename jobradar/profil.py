@@ -92,8 +92,12 @@ TITEL_GEWICHTE = [
     # Beratung: Management-/Strategie-/Unternehmensberatung (IT-/SAP-Berater siehe Abwertung unten)
     (r"(?<!inhouse )(?<!in-house )(?<!it-inhouse )consultant|consulting|unternehmensberat|managementberat|"
      r"strategieberat|business\s*analyst|transformation", 40),
-    (r"(sap|\bit|software|cloud|cyber|security|daten|data|netzwerk|network|devops|crm|erp|microsoft|m365|"
-     r"salesforce|informationssicherheit|datenschutz)[\s-]*(inhouse\s*)?(consult|berat)", -30),
+    # IT-/SAP-Beratung passt nicht zum Profil (egal ob "SAP Consultant" oder "Consultant SAP")
+    (r"\bsap\b|s/4|hana\b|azure|m365|microsoft|dynamics\s*365|power\s*(bi|platform)|infor\b|java\b|low\s*code|"
+     r"netzwerk|network|firewall|cyber|security|informationssicherheit|isms\b|cloud|\bit[\s-]|crm\b|erp\b|"
+     r"salesforce|datenschutz|devops|software", -30),
+    # Steuer-/Prüfungsberatung: nur mit Deal-/M&A-Bezug interessant (der bekommt oben +50)
+    (r"steuer|\btax\b|transfer\s*pricing|audit|wirtschaftsprüf|prüfungsassist", -15),
     # Private Equity, M&A, Corporate Finance, Beteiligungen
     (r"private\s*equity|venture\s*capital|\bm\s*&\s*a\b|mergers|transaction|deal\s*advisory|"
      r"financial\s*advisory|corporate\s*finance|beteiligungs|unternehmensbewertung|valuation|"
