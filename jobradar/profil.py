@@ -76,7 +76,7 @@ TITEL_GEWICHTE = [
     # Abwertungen
     (r"senior|\bhead\s*of|\bleiter|leitung\b|director|direktor|bereichsleit|abteilungsleit|teamleit|lead\b|principal", -20),
     (r"geschäftsführer\b|geschaeftsfuehrer\b|\bceo\b|\bcfo\b", -30),
-    (r"ausbildung|auszubildend|azubi|duales?\s*studium|praktik|werkstudent|abschlussarbeit|bachelorand|masterand|minijob|aushilfe|schüler", -80),
+    (r"ausbildung|auszubildend|azubi|duales?\s*studium|praktik|werkstudent|working student|internship|intern\b|studierende|masterstudium|berufsbegleitend|abschlussarbeit|bachelorand|masterand|minijob|aushilfe|schüler", -80),
     (r"fahrer|lager|kommission|monteur|mechaniker|elektriker|schlosser|schweiß|pflege|erzieher|verkäufer(in)?\b|kassier|reinigung|koch\b|servicekraft|helfer|produktionsmitarbeiter|maschinenbediener|zerspan|techniker|ingenieur(?!.*vertrieb)|entwickler(?!.*business)|software|developer(?!.*business)|arzt|therapeut|lehrer|call\s*center|telefon", -45),
     (r"außendienst(?!.*(key|international))", -10),
     (r"teilzeit|minijob", -10),

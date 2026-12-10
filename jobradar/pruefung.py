@@ -37,7 +37,8 @@ VERSICHERUNG_FIRMA = re.compile(
     r"versicherung|assekuranz|insurance|signal iduna|\blvm\b|provinzial|allianz|\bergo\b|\baxa\b|debeka|"
     r"\bhuk\b|r\+v|\bvgh\b|generali|zurich|\bhdi\b|continentale|gothaer|nürnberger|barmenia|\bdevk\b|"
     r"alte leipziger|württembergische|\bwgv\b|concordia|\bvhv\b|öffentliche|swiss life|\bdvag\b|\bmlp\b|"
-    r"\bovb\b|telis|finanzberatung|vermögensberat|bausparkasse|\bbhw\b|wüstenrot|schwäbisch hall", re.I)
+    r"\bovb\b|telis|krankenkasse|\baok\b|\bbkk\b|\bikk\b|\bkkh\b|barmer|\bdak\b|"
+    r"finanzberatung|vermögensberat|bausparkasse|\bbhw\b|wüstenrot|schwäbisch hall", re.I)
 VERSICHERUNG_TITEL = re.compile(r"versicherung|vermögensberat|finanzberat|finanzcoach|bausparen", re.I)
 
 VERMITTLER_FIRMA = re.compile(
@@ -55,6 +56,14 @@ VERMITTLER_TEXT = re.compile(
     r"im rahmen (der|einer) (arbeitnehmerüberlassung|personalvermittlung)", re.I)
 
 
+# Firmenwebsites großer Gruppen listen auch Stellen an fernen Standorten (der Crawler kennt nur den
+# Firmensitz). Steht ein klar ferner Ort im Titel oder Ortsfeld, fliegt die Stelle raus.
+FERN = re.compile(
+    r"\b(berlin|hamburg|münchen|muenchen|köln|koeln|düsseldorf|duesseldorf|duisburg|dortmund|"
+    r"frankfurt|stuttgart|leipzig|dresden|hannover|bremen|nürnberg|mannheim|karlsruhe|mechernich|"
+    r"magstadt|kassel|aachen|bonn|wien|zürich|amsterdam)\b", re.I)
+
+
 def _saetze(text):
     return re.split(r"(?<=[.!?])\s+|\n+|[••*]\s|;\s", text)
 
@@ -66,6 +75,8 @@ def pruefe(j):
     text = j.get("text") or ""
     gruende = []
 
+    if j.get("quelle") == "Firmenwebsite" and FERN.search(f"{titel} {j.get('ort') or ''}"):
+        return False, ["✗ Standort außerhalb des Umkreises"]
     if VERSICHERUNG_FIRMA.search(firma) or VERSICHERUNG_TITEL.search(titel):
         return False, ["✗ Versicherung/Finanzvertrieb"]
     if VERMITTLER_FIRMA.search(firma) or VERMITTLER_TEXT.search(text[:6000]):
