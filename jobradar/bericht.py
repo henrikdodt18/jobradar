@@ -7,10 +7,10 @@ from datetime import datetime
 import pandas as pd
 
 SPALTEN = ["neu", "score", "kategorie", "titel", "unternehmen", "ort", "fahrzeit", "quelle",
-           "datum", "url", "ki_begruendung", "erstmals_gesehen", "gruende"]
+           "datum", "url", "pruefung", "ki_begruendung", "erstmals_gesehen", "gruende"]
 NAMEN = {"neu": "Neu", "score": "Score", "kategorie": "Kategorie", "titel": "Stelle",
          "unternehmen": "Unternehmen", "ort": "Ort", "fahrzeit": "Fahrzeit (min)", "quelle": "Quelle",
-         "datum": "Veröffentlicht", "url": "Link", "erstmals_gesehen": "Erstmals gesehen", "ki_begruendung": "KI-Einschätzung",
+         "datum": "Veröffentlicht", "url": "Link", "erstmals_gesehen": "Erstmals gesehen", "ki_begruendung": "KI-Einschätzung", "pruefung": "Prüfung (Studium/Einstieg)",
          "gruende": "Warum dieser Score"}
 
 
@@ -78,6 +78,8 @@ details{{margin:18px 0}}
 <div class="kpis">
 <div class="kpi"><b>{s.get('top',0)}</b>Top-Matches</div>
 <div class="kpi"><b>{s.get('interessant',0)}</b>Interessant</div>
+<div class="kpi"><b>{s.get('ungeprueft',0)}</b>passender Titel, Text nicht lesbar</div>
+<div class="kpi"><b>{s.get('aussortiert',0)}</b>aussortiert (kein Studium, Erfahrung Pflicht, Versicherung, Vermittler)</div>
 <div class="kpi"><b>{s.get('stellen',0)}</b>Stellen gesamt</div>
 <div class="kpi"><b>{s.get('firmen',0)}</b>Websites durchsucht</div>
 <div class="kpi"><b>{s.get('mit_karriereseite',0)}</b>mit Karriereseite</div>
@@ -86,7 +88,7 @@ details{{margin:18px 0}}
 <div class="ctl">
 <input id="q" placeholder="Filter: Titel, Firma, Ort …" size="34">
 <select id="kat"><option value="">Alle Kategorien</option><option selected>Top-Match + Interessant</option>
-<option>Top-Match</option><option>Interessant</option><option>Vielleicht</option><option>Unpassend</option></select>
+<option>Top-Match</option><option>Interessant</option><option>Nicht prüfbar</option><option>Aussortiert</option><option>Vielleicht</option><option>Unpassend</option></select>
 <label><input type="checkbox" id="nurneu"> nur neue</label>
 <span id="anz"></span></div>
 <div class="wrap"><table id="t"><thead><tr><th data-k="score">Score</th><th data-k="titel">Stelle</th>
@@ -105,7 +107,7 @@ function r(){{
  rows.sort((a,b)=>{{const x=a[sk]??'',y=b[sk]??'';return (x>y?1:x<y?-1:0)*sd}});
  document.getElementById('anz').textContent=rows.length+' Stellen';
  document.querySelector('#t tbody').innerHTML=rows.map(j=>`<tr class="${{j.kategorie}}"><td title="${{esc(j.gruende)}}">${{j.score}}</td>
- <td>${{j.neu?'<span class="neu">NEU</span> ':''}}<a href="${{esc(j.url)}}" target="_blank">${{esc(j.titel)}}</a>${{j.ki_begruendung?'<div class="ki">'+esc(j.ki_begruendung)+'</div>':''}}</td>
+ <td>${{j.neu?'<span class="neu">NEU</span> ':''}}<a href="${{esc(j.url)}}" target="_blank">${{esc(j.titel)}}</a>${{j.pruefung?'<div class="ki">'+esc(j.pruefung)+'</div>':''}}${{j.ki_begruendung?'<div class="ki">'+esc(j.ki_begruendung)+'</div>':''}}</td>
  <td>${{esc(j.unternehmen)}}</td><td>${{esc(j.ort)}}</td><td>${{j.fahrzeit==null?'':Math.round(j.fahrzeit)+' min'}}</td>
  <td>${{esc(j.quelle)}}</td><td>${{esc(j.datum)}}</td></tr>`).join('');
 }}

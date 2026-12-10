@@ -5,6 +5,8 @@
 * StepStone, Indeed, LinkedIn, XING verbieten automatisches Auslesen in ihren Nutzungs-
   bedingungen und blocken Bots. Dafür baut JobRadar fertige Such-Links (1 Klick).
 """
+import base64
+import re
 from urllib.parse import quote_plus
 
 from . import geo, net
@@ -14,6 +16,15 @@ BA_ENDPUNKTE = [
     "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs",
 ]
 BA_HEADER = {"X-API-Key": "jobboerse-jobsuche"}
+BA_DETAIL = "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/"
+
+# Breite Zusatzsuchen: die BA-Suche findet nur, was im Titel/Beruf steht. Mit diesen Begriffen
+# (je bis zu 10 Seiten à 100) wird praktisch jede akademische Büro-/Vertriebsstelle erfasst;
+# die Auswahl macht danach die Bewertung + Prüfung des Anzeigentexts.
+BA_BREIT = ["Referent", "Assistent", "Assistenz", "Gesellschafter", "Vorstand", "Junior",
+            "Berufseinsteiger", "Absolvent", "Trainee", "Vertrieb", "Sales", "Business Development",
+            "Manager", "Betriebswirt", "Wirtschaftswissenschaften", "Bachelor", "Account Manager",
+            "Export", "International"]
 
 
 def ba_suche(begriff, ort, umkreis_km, tage=60, log=print, max_seiten=5):
@@ -53,6 +64,7 @@ def _ba_eintrag(s):
             "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
             "datum": (s.get("datumErsteVeroeffentlichung") or "")[:10],
             "text": " ".join(s.get("alleBerufe") or []), "quelle": "Arbeitsagentur", "domain": "",
+            "ba_ref": ref,
         }
     ao = s.get("arbeitsort") or {}
     ko = ao.get("koordinaten") or {}
@@ -62,14 +74,32 @@ def _ba_eintrag(s):
         "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{s.get('refnr')}",
         "datum": (s.get("aktuelleVeroeffentlichungsdatum") or "")[:10],
         "text": s.get("beruf", ""), "quelle": "Arbeitsagentur", "domain": "",
+        "ba_ref": s.get("refnr", ""),
     }
+
+
+def ba_detail(ref):
+    """Volltext der Anzeige bei der Arbeitsagentur (Aufgaben, Anforderungen)."""
+    if not ref:
+        return ""
+    try:
+        r = net.get(BA_DETAIL + base64.b64encode(ref.encode()).decode(), headers=BA_HEADER, max_sekunden=15)
+        if r.status_code >= 400:
+            return ""
+        d = r.json()
+        teile = [d.get("stellenangebotsTitel") or d.get("titel") or "",
+                 d.get("stellenangebotsBeschreibung") or d.get("stellenbeschreibung") or ""]
+        return re.sub(r"\s+", " ", " ".join(teile)).strip()[:8000]
+    except Exception:
+        return ""
 
 
 def ba_alle(begriffe, ort, start, minuten, log=print):
     umkreis = min(200, geo.max_luftlinie_km(minuten))
     alle, gesehen = [], set()
-    for b in begriffe:
-        treffer = ba_suche(b, ort, umkreis, log=log)
+    liste = [(b, 5) for b in begriffe] + [(b, 10) for b in BA_BREIT if b not in begriffe]
+    for b, seiten in liste:
+        treffer = ba_suche(b, ort, umkreis, log=log, max_seiten=seiten)
         neu = 0
         for j in treffer:
             k = (j["titel"].lower(), j["unternehmen"].lower(), j["ort"].lower())

@@ -145,6 +145,26 @@ def _ats_api(url):
                              "text": BeautifulSoup(" ".join(v.text for v in pos.find_all("value")), "lxml").get_text(" ")[:3000],
                              "datum": (pos.find("createdAt").text[:10] if pos.find("createdAt") else "")})
             return jobs
+        if host.endswith("softgarden.io") or host.endswith("softgarden.de"):
+            r = net.get(f"https://{host}/jobs.feed.json")
+            d = r.json()
+            items = d.get("dataFeedElement") or d.get("items") or [] if isinstance(d, dict) else d
+            jobs = []
+            for el in items:
+                it = el.get("item", el) if isinstance(el, dict) else {}
+                titel = it.get("title") or it.get("name") or ""
+                if not titel:
+                    continue
+                ort = it.get("jobLocation") or {}
+                if isinstance(ort, list):
+                    ort = ort[0] if ort else {}
+                ort = ((ort.get("address") or {}).get("addressLocality", "")
+                       if isinstance(ort, dict) else "")
+                jobs.append({"titel": _sauber(titel), "url": it.get("url") or el.get("url") or url,
+                             "ort": ort,
+                             "text": BeautifulSoup(it.get("description") or "", "lxml").get_text(" ")[:6000],
+                             "datum": (it.get("datePosted") or "")[:10]})
+            return jobs
         if host.endswith("recruitee.com"):
             sub = host.split(".")[0]
             r = net.get(f"https://{sub}.recruitee.com/api/offers/")

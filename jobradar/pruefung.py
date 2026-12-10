@@ -1,0 +1,116 @@
+"""Harte Prüfung jeder Stelle anhand des Anzeigentexts.
+
+Eine Stelle bleibt nur drin, wenn
+  * ein Studium verlangt wird (und nicht "Ausbildung ODER Studium" – das kann man auch mit Ausbildung machen),
+  * sie für Berufseinsteiger offen ist: mehrjährige Erfahrung darf höchstens "von Vorteil" sein, kein Muss,
+  * kein Versicherer / Finanzvertrieb dahintersteht,
+  * kein Personalvermittler / Zeitarbeit / Personalberatung ausschreibt.
+Stellen ohne lesbaren Anzeigentext können nicht geprüft werden -> Kategorie "Nicht prüfbar".
+"""
+import re
+
+from . import profil
+
+STUDIUM = re.compile(
+    r"studium|studiengang|hochschul|universität|universitaet|\buni\b|bachelor|\bmaster\b|diplom\b|diplom-|dipl\.|"
+    r"akademisch|absolvent|wirtschaftswissenschaftler|betriebswirt\b|graduate|university|degree", re.I)
+AUSBILDUNG_ALTERNATIVE = re.compile(
+    r"(ausbildung|lehre)[^.\n•;]{0,40}\b(oder|bzw\.?|/|und/oder)\b[^.\n•;]{0,40}studium|"
+    r"studium[^.\n•;]{0,40}\b(oder|bzw\.?|/|und/oder)\b(?![^.\n•;]{0,30}vergleichbar)[^.\n•;]{0,60}(ausbildung|lehre)|"
+    r"(ausbildung|lehre)\s*,\s*(ein|einem)?\s*[\w-]*\s*studium", re.I)
+EINSTEIGER = re.compile(
+    r"berufseinsteiger|berufsanfänger|berufseinstieg|einstiegsposition|absolvent|young professional|"
+    r"graduate|junior|trainee|direkteinstieg|erste (berufs)?erfahrung|keine berufserfahrung|"
+    r"auch ohne berufserfahrung|career starter|entry[- ]level", re.I)
+ERFAHRUNG = re.compile(
+    r"(mehrjährig|mehrjaehrig|langjährig|langjaehrig|einschlägig\w* (mehrjährig|berufserfahrung von)|"
+    r"mindestens\s*(zwei|drei|vier|fünf|\d)|\b(\d{1,2})\s*\+?\s*(-\s*\d+\s*)?jahre?\b|several years|"
+    r"\b\d{1,2}\+?\s*years)[^.\n•;]{0,80}(erfahrung|berufspraxis|experience|tätigkeit)|"
+    r"(erfahrung|berufspraxis|experience)[^.\n•;]{0,40}(von\s*mindestens|von\s*\d|mehrere[rn]? jahre|"
+    r"\d+\s*\+?\s*jahre|several years|\d+\+?\s*years)", re.I)
+WEICH = re.compile(
+    r"von vorteil|wünschenswert|wuenschenswert|idealerweise|ideal wäre|gerne|optional|kein muss|"
+    r"nicht zwingend|nice to have|vorteilhaft|bestenfalls|im idealfall|ein plus|is a plus|preferred|"
+    r"wäre schön|willkommen|sind hilfreich|ist hilfreich|erste", re.I)
+
+VERSICHERUNG_FIRMA = re.compile(
+    r"versicherung|assekuranz|insurance|signal iduna|\blvm\b|provinzial|allianz|\bergo\b|\baxa\b|debeka|"
+    r"\bhuk\b|r\+v|\bvgh\b|generali|zurich|\bhdi\b|continentale|gothaer|nürnberger|barmenia|\bdevk\b|"
+    r"alte leipziger|württembergische|\bwgv\b|concordia|\bvhv\b|öffentliche|swiss life|\bdvag\b|\bmlp\b|"
+    r"\bovb\b|telis|finanzberatung|vermögensberat|bausparkasse|\bbhw\b|wüstenrot|schwäbisch hall", re.I)
+VERSICHERUNG_TITEL = re.compile(r"versicherung|vermögensberat|finanzberat|finanzcoach|bausparen", re.I)
+
+VERMITTLER_FIRMA = re.compile(
+    r"personal(service|dienst|management|beratung|partner|vermittlung|leasing)|zeitarbeit|staffing|"
+    r"recruit|headhunt|executive search|\bhays\b|randstad|adecco|manpower|orizon|\bdis ag\b|amadeus fire|"
+    r"robert half|page personnel|michael page|gi group|tempton|persona service|jobactive|avanti|primegate|"
+    r"eurojob|hinnenthal|kienbaum|rundstedt|i-potentials|experteer|consulting\b.*\b(personal|hr)\b|"
+    r"\bhr[- ]?(consult|partner|service)|talent(s|partner| solutions)|jobs?\s*gmbh|karriere\s*gmbh", re.I)
+VERMITTLER_TEXT = re.compile(
+    r"(für|im auftrag) (unseres|eines|unserer) (kunden|mandanten|klienten|auftraggeber)\b|"
+    r"\bunser(e[mn]?)? (kunde|mandant|auftraggeber|klient)\b|"
+    r"für unseren (kunden|mandanten),? (ein|eine|einen|einem|das|die|der|mit sitz)\b|"
+    r"personalvermittlung|personalberatung|personaldienstleist|(?<!keine )arbeitnehmerüberlassung|"
+    r"(?<!keine )arbeitnehmerueberlassung|direktvermittlung|headhunt|executive search|"
+    r"im rahmen (der|einer) (arbeitnehmerüberlassung|personalvermittlung)", re.I)
+
+
+def _saetze(text):
+    return re.split(r"(?<=[.!?])\s+|\n+|[••*]\s|;\s", text)
+
+
+def pruefe(j):
+    """Gibt (bestanden: bool|None, gruende: list[str]) zurück. None = nicht prüfbar."""
+    firma = j.get("unternehmen") or ""
+    titel = j.get("titel") or ""
+    text = j.get("text") or ""
+    gruende = []
+
+    if VERSICHERUNG_FIRMA.search(firma) or VERSICHERUNG_TITEL.search(titel):
+        return False, ["✗ Versicherung/Finanzvertrieb"]
+    if VERMITTLER_FIRMA.search(firma) or VERMITTLER_TEXT.search(text[:6000]):
+        return False, ["✗ Personalvermittler/Zeitarbeit"]
+
+    if len(text) < 300:
+        return None, ["? Anzeigentext nicht lesbar – Studium/Erfahrung ungeprüft"]
+
+    if not STUDIUM.search(text):
+        return False, ["✗ kein Studium verlangt"]
+    if AUSBILDUNG_ALTERNATIVE.search(text):
+        return False, ["✗ Ausbildung reicht laut Anzeige"]
+    gruende.append("✓ Studium verlangt")
+
+    einsteiger = bool(EINSTEIGER.search(text) or EINSTEIGER.search(titel))
+    for satz in _saetze(text):
+        if ERFAHRUNG.search(satz) and not WEICH.search(satz):
+            if einsteiger:
+                break  # Anzeige spricht ausdrücklich auch Einsteiger an
+            return False, [f"✗ Erfahrung gefordert: „{satz.strip()[:110]}“"]
+    gruende.append("✓ Berufseinsteiger ausdrücklich willkommen" if einsteiger
+                   else "✓ keine mehrjährige Erfahrung gefordert")
+    return True, gruende
+
+
+def anwenden(jobs, log=print):
+    stat = {"bestanden": 0, "raus": 0, "ungeprueft": 0}
+    for j in jobs:
+        if j.get("score", 0) < 20:  # thematisch ohnehin unpassend – nicht weiter prüfen
+            continue
+        ok, gruende = pruefe(j)
+        j["pruefung"] = " · ".join(gruende)
+        if ok is None:
+            j["kategorie"] = "Nicht prüfbar"
+            stat["ungeprueft"] += 1
+        elif ok is False:
+            j["kategorie"] = "Aussortiert"
+            stat["raus"] += 1
+        else:
+            if "Einsteiger" in gruende[-1]:
+                j["score"] += 15
+            if j.get("ki_passung") is None:
+                j["kategorie"] = ("Top-Match" if j["score"] >= profil.SCHWELLE_TOP else
+                                  "Interessant" if j["score"] >= profil.SCHWELLE_INTERESSANT else "Vielleicht")
+            stat["bestanden"] += 1
+    log(f"  Prüfung: {stat['bestanden']} bestanden, {stat['raus']} aussortiert, "
+        f"{stat['ungeprueft']} ohne lesbaren Text")
+    return stat

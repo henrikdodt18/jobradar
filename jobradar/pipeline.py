@@ -93,11 +93,15 @@ def abschliessen(jobs, stat, begriffe, ort, minuten, extra_begriffe=None, log=pr
                 j["score"] = p
                 j["kategorie"] = ("Top-Match" if p >= 70 else "Interessant" if p >= 45
                                   else "Vielleicht" if p >= 25 else "Unpassend")
+    from . import pruefung
+    pruefung.anwenden(jobs, log)
     speicher.markiere_neu(jobs)
     jobs.sort(key=lambda j: (-j["score"], j.get("fahrzeit") or 999))
     stat["stellen"] = len(jobs)
     stat["top"] = sum(j["kategorie"] == "Top-Match" for j in jobs)
     stat["interessant"] = sum(j["kategorie"] == "Interessant" for j in jobs)
+    stat["ungeprueft"] = sum(j["kategorie"] == "Nicht prüfbar" for j in jobs)
+    stat["aussortiert"] = sum(j["kategorie"] == "Aussortiert" for j in jobs)
     links = jobboersen.such_links(begriffe[:12], ort, geo.max_luftlinie_km(minuten) / 1.2)
     log(f"Fertig: {len(jobs)} Stellen, {stat['top']} Top-Matches, {stat['interessant']} interessant.")
     return jobs, stat, links
