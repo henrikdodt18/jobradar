@@ -1,31 +1,33 @@
-import json, base64, sys
-from jobradar import crawler, net, jobboersen
-from jobradar.crawler import crawl_firma
-orig_get = net.get
-besucht = []
-def spy(url, *a, **k):
-    besucht.append(url); return orig_get(url, *a, **k)
-net.get = spy
-for name, web in [("Heytex", "https://www.heytex.com"), ("Piepenbrock", "https://www.piepenbrock.de"),
-                  ("Bischof+Klein", "https://www.bk-international.com")]:
-    besucht.clear()
-    jobs, n, k = crawl_firma({"name": name, "website": web, "domain": web.split("//")[1].removeprefix("www.")})
-    print(f"\n=== {name}: {len(jobs)} Stellen, Seiten {n}, Karriere {k}")
-    for u in besucht: print("   besucht:", u)
-    for j in jobs[:40]: print("   -", j["titel"][:90], "|", j["url"][:100])
-print("\n=== Arbeitsagentur")
-for q in ["New Business Development Manager", "Referent des geschäftsführenden Gesellschafters", "Sales Representative Consumer Products", "Heytex", "Piepenbrock", "Bischof"]:
-    r = net.get(jobboersen.BA_ENDPUNKTE[0], headers=jobboersen.BA_HEADER, params={"was": q, "wo": "Ostercappeln", "umkreis": 70, "size": 10})
-    d = r.json(); print(f"-- '{q}': {d.get('maxErgebnisse')}")
-    for s in d.get("ergebnisliste", [])[:6]: print("   ", s.get("stellenangebotsTitel","")[:80], "|", s.get("firma"), "|", s.get("referenznummer"))
-r = net.get(jobboersen.BA_ENDPUNKTE[0], headers=jobboersen.BA_HEADER, params={"was": "Business Development", "wo": "Osnabrück", "umkreis": 50, "size": 1})
-s = r.json()["ergebnisliste"][0]; print("\nFELDER:", sorted(s.keys())); ref = s["referenznummer"]
-for u in [f"https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobdetails/{ref}",
-          f"https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/{base64.b64encode(ref.encode()).decode()}",
-          f"https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobdetails/{base64.b64encode(ref.encode()).decode()}",
-          f"https://rest.arbeitsagentur.de/jobboerse/jobdetail-service/pc/v1/jobdetails/{ref}",
-          f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}"]:
+import re, json
+from bs4 import BeautifulSoup
+from jobradar import net
+for u in ["https://berufseinsteiger-bk-international.career.softgarden.de/de/",
+          "https://profis-bk-international.career.softgarden.de/de/",
+          "https://jobs.freudenberg.com/freudenberg/?company=FPM",
+          "https://www.mehlerheytex.com/en/about-us/career",
+          "https://jobs.piepenbrock.de/jobsuche/"]:
     try:
-        r = net.get(u, headers=jobboersen.BA_HEADER); t = r.content.decode("utf-8", "replace")
-        print("\nDETAIL", r.status_code, u, len(t)); print(t[:1500])
-    except Exception as e: print("DETAIL ERR", u, e)
+        r = net.get(u); t = r.content.decode("utf-8", "replace")
+    except Exception as e:
+        print("ERR", u, e); continue
+    s = BeautifulSoup(t, "lxml")
+    print(f"\n##### {u} -> {r.status_code} {r.url} len={len(t)}")
+    print("TITLE", s.title.string if s.title else "")
+    links = [(a.get_text(" ", strip=True)[:70], a["href"][:140]) for a in s.find_all("a", href=True)]
+    for x in links:
+        if re.search(r"job|stelle|career|karriere|position|vacanc", x[1], re.I): print("  A", x)
+    for m in sorted(set(re.findall(r"https?://[^\"' <>]*(?:api|json|feed|rss|xml|jobs?)[^\"' <>]*", t)))[:25]: print("  URL", m[:160])
+    for sc in s.find_all("script", src=True)[:15]: print("  SCRIPT", sc["src"][:150])
+    i = t.find("m/w/d"); print("  m/w/d-Kontext:", t[max(0,i-300):i+100].replace("\n"," ") if i>=0 else "keins")
+    i = t.lower().find("business development"); print("  BD-Kontext:", t[max(0,i-300):i+200].replace("\n"," ") if i>=0 else "keins")
+for u in ["https://berufseinsteiger-bk-international.career.softgarden.de/de/?format=json",
+          "https://bk-international.softgarden.io/de/widgets/jobs",
+          "https://jobs.freudenberg.com/freudenberg/search/?q=heytex",
+          "https://jobs.freudenberg.com/search/?q=Business+Development&locationsearch=Bramsche",
+          "https://www.heytex.com/de/karriere", "https://www.heytex.com/karriere"]:
+    try:
+        r = net.get(u); t = r.content.decode("utf-8","replace"); print(f"\n##### {u} -> {r.status_code} {r.url} len={len(t)}")
+        for m in re.findall(r"[^<>]{0,80}(?:m/w/d|w/m/d|Business Development)[^<>]{0,80}", t)[:15]: print("   T", m.strip()[:160])
+        for a in BeautifulSoup(t,"lxml").find_all("a", href=True):
+            if re.search(r"job", a["href"], re.I) and len(a.get_text(strip=True))>8: print("   A", a.get_text(" ",strip=True)[:70], "|", a["href"][:130])
+    except Exception as e: print("ERR", u, e)
