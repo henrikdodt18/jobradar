@@ -1,0 +1,24 @@
+name: kontrolle
+on: workflow_dispatch
+permissions: {contents: read}
+jobs:
+  k:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json,urllib.request,base64
+          H={"X-API-Key":"jobboerse-jobsuche","User-Agent":"Mozilla/5.0"}
+          def get(u):
+              return json.load(urllib.request.urlopen(urllib.request.Request(u,headers=H),timeout=30))
+          d=get("https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs?was=Business%20Development&wo=Osnabr%C3%BCck&umkreis=40&size=25")
+          L=d.get("ergebnisliste") or []
+          print("LISTKEYS",sorted({k for x in L for k in x}))
+          for x in L[:25]:
+              ref=x.get("referenznummer")
+              try:
+                  dd=get("https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobdetails/"+base64.b64encode(ref.encode()).decode())
+              except Exception as e:
+                  print("ERR",e);continue
+              print("DETAIL",x.get("firma"),"|",{k:(v if isinstance(v,(str,int,bool)) and len(str(v))<150 else type(v).__name__) for k,v in dd.items() if k!="stellenangebotsBeschreibung"})
+          PY
