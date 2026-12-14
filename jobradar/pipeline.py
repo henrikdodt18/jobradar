@@ -31,6 +31,12 @@ def vorbereiten(ort, minuten, begriffe, mit_ba=True, mit_websites=True, mit_laed
         log("2) Unternehmen im Umkreis ermitteln …")
         liste = firmen_mod.sammle(start, minuten, mit_laeden, eigene_liste, nur_eigene, log)
         liste.sort(key=lambda f: (f["quelle"] == "OSM", f.get("fahrzeit") or 0))
+        if ba:
+            bekannt = {f["domain"] for f in liste}
+            extra = [f for f in jobboersen.arbeitgeber_firmen(ba) if f["domain"] not in bekannt
+                     and not any(f["domain"].endswith("." + d) for d in bekannt)]
+            log(f"  + {len(extra)} weitere Arbeitgeber-Websites aus der Arbeitsagentur")
+            liste += extra
         if max_firmen:
             liste = liste[:max_firmen]
     return start, ba, liste
@@ -68,8 +74,31 @@ def crawle_liste(liste, threads=24, log=print, fortschritt=None, max_minuten=Non
     return jobs, stat
 
 
+def browser_durchgang(liste, jobs, stat, max_minuten=25, parallel=6, log=print):
+    """Karriereseiten im echten Browser öffnen und zusätzliche Stellen ergänzen."""
+    from . import browser
+    from .crawler import fertigstellen
+    kandidaten = [f for f in liste if f.get("_k_urls")]
+    # Seiten mit wenigen Funden zuerst – dort steckt am ehesten eine nachgeladene Liste
+    kandidaten.sort(key=lambda f: (f.get("_n_jobs", 0) > 3, f.get("fahrzeit") or 99))
+    vorhanden = {(j.get("domain"), re.sub(r"\W+", "", (j.get("titel") or "").lower())) for j in jobs}
+    neu = 0
+    for firma, gef, seiten in browser.rendere(kandidaten, parallel, max_minuten, log):
+        stat["browser_seiten"] = stat.get("browser_seiten", 0) + seiten
+        for j in fertigstellen(firma, gef):
+            k = (j["domain"], re.sub(r"\W+", "", j["titel"].lower()))
+            if k in vorhanden:
+                continue
+            vorhanden.add(k)
+            jobs.append(j)
+            neu += 1
+    stat["browser_neu"] = stat.get("browser_neu", 0) + neu
+    log(f"  Browser: {neu} zusätzliche Stellen gefunden")
+    return jobs
+
+
 def abschliessen(jobs, stat, begriffe, ort, minuten, extra_begriffe=None, log=print,
-                 lese_beschreibungen=True):
+                 lese_beschreibungen=True, start=None):
     from . import ki
     log("4) Bewerte Stellen …")
 
@@ -93,8 +122,14 @@ def abschliessen(jobs, stat, begriffe, ort, minuten, extra_begriffe=None, log=pr
                 j["score"] = p
                 j["kategorie"] = ("Top-Match" if p >= 70 else "Interessant" if p >= 45
                                   else "Vielleicht" if p >= 25 else "Unpassend")
-    from . import pruefung
+    from . import arbeitsort, pruefung
+    try:
+        arbeitsort.pruefe_alle(jobs, tuple(start) if start else geo.geocode(ort), minuten, log)
+    except Exception as e:
+        log(f"  Arbeitsort-Prüfung übersprungen: {e.__class__.__name__}")
     pruefung.anwenden(jobs, log)
+    for j in jobs:
+        j["ort"] = j.get("ort") or j.get("firmen_ort") or ""
     speicher.markiere_neu(jobs)
     jobs.sort(key=lambda j: (-j["score"], j.get("fahrzeit") or 999))
     stat["stellen"] = len(jobs)
@@ -107,7 +142,7 @@ def abschliessen(jobs, stat, begriffe, ort, minuten, extra_begriffe=None, log=pr
     return jobs, stat, links
 
 
-def lauf(ort="Ostercappeln", minuten=50, begriffe=None, extra_begriffe=None,
+def lauf(ort="Ostercappeln", minuten=40, begriffe=None, extra_begriffe=None,
          mit_ba=True, mit_websites=True, mit_laeden=False, eigene_liste=None,
          nur_eigene=False, max_firmen=None, threads=24, log=print, fortschritt=None):
     t0 = time.time()

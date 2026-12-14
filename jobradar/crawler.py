@@ -208,6 +208,7 @@ def crawl_firma(firma, log=None):
     warteschlange = [(start, 0, False)]
     karriere_gefunden = False
     rate_versucht = False
+    k_urls = []  # Karriereseiten für den Browser-Durchgang
 
     t0 = time.time()
     while warteschlange and len(besucht) < MAX_SEITEN and time.time() - t0 < ZEITBUDGET:
@@ -219,6 +220,8 @@ def crawl_firma(firma, log=None):
         api = _ats_api(url)
         if api is not None:
             jobs += api
+            if not api:  # Schnittstelle leer/gesperrt -> im Browser versuchen
+                k_urls.append(url)
             continue
         if not net.erlaubt(url):
             continue
@@ -238,6 +241,8 @@ def crawl_firma(firma, log=None):
                 dom = neu
         soup = BeautifulSoup(r.content, "lxml")
         ist_k = ist_k or bool(KARRIERE_RX.search(final))
+        if ist_k:
+            k_urls.append(final)
         jobs += _jsonld_jobs(soup, final)
         jobs += _link_jobs(soup, final, ist_k)
 
@@ -281,6 +286,26 @@ def crawl_firma(firma, log=None):
         j["domain"] = firma["domain"]
         j["fahrzeit"] = firma.get("fahrzeit")
         j["quelle"] = "Firmenwebsite"
-        j["ort"] = j.get("ort") or firma.get("ort", "")
+        j["firmen_ort"] = firma.get("ort", "")
         eindeutig.append(j)
+    firma["_k_urls"] = list(dict.fromkeys(k_urls))[:5]
+    firma["_n_jobs"] = len(eindeutig)
     return eindeutig, len(besucht), karriere_gefunden
+
+
+def fertigstellen(firma, jobs):
+    """Gleiche Nachbearbeitung für Browser-Funde wie in crawl_firma."""
+    gesehen, out = set(), []
+    for j in jobs:
+        j["titel"] = _sauber(j.get("titel", ""))
+        key = re.sub(r"\W+", "", j["titel"].lower())
+        if len(key) < 5 or key in gesehen:
+            continue
+        gesehen.add(key)
+        j["unternehmen"] = firma.get("name") or firma["domain"]
+        j["domain"] = firma["domain"]
+        j["fahrzeit"] = firma.get("fahrzeit")
+        j["quelle"] = "Firmenwebsite"
+        j["firmen_ort"] = firma.get("ort", "")
+        out.append(j)
+    return out

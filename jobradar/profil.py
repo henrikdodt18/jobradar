@@ -116,8 +116,15 @@ TITEL_GEWICHTE = [
     (r"teilzeit|minijob", -10),
 ]
 
-# Schwächere Signale in der Beschreibung (falls vorhanden)
+# Signale in der Beschreibung (Aufgaben/Profil) – heben auch Stellen mit unscheinbarem Titel
 TEXT_GEWICHTE = [
+    (r"business development|geschäftsentwicklung|neukundengewinnung im (in- und )?ausland|"
+     r"erschließung neuer märkte|markterschließung|new business", 15),
+    (r"strategische (projekte|themen|initiativen|unternehmensentwicklung)|unternehmensentwicklung|"
+     r"rechte hand der geschäftsführung|direkt an die geschäftsführung|schnittstelle zur geschäftsführung|"
+     r"enge zusammenarbeit mit der geschäftsführung", 15),
+    (r"due diligence|m&a|mergers|transaktion|private equity|unternehmensbewertung|beteiligungsmanagement|beteiligungsgesellschaft", 10),
+    (r"traineeprogramm|trainee-programm|einstiegsprogramm|young professional", 10),
     (r"berufseinsteiger|berufsanfänger|absolvent|erste berufserfahrung", 10),
     (r"betriebswirtschaft|bwl|wirtschaftswissenschaft", 5),
     (r"international", 5),

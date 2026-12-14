@@ -14,7 +14,7 @@ st.caption("Durchsucht die Jobbörse der Arbeitsagentur und alle Firmenwebsites 
 with st.sidebar:
     st.header("Suche")
     ort = st.text_input("Ort", "Ostercappeln")
-    minuten = st.slider("Max. Fahrzeit (Minuten, Auto)", 10, 90, 50, 5)
+    minuten = st.slider("Max. Fahrzeit (Minuten, Auto)", 10, 90, 40, 5)
     begriffe_txt = st.text_area("Suchbegriffe (eine Zeile je Begriff)",
                                 "\n".join(profil.SUCHBEGRIFFE), height=260)
     st.header("Quellen")

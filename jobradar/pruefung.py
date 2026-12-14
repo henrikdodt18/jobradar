@@ -86,6 +86,8 @@ def pruefe(j):
     text = j.get("text") or ""
     gruende = []
 
+    if j.get("ort_raus"):
+        return False, [j["ort_raus"]]
     if j.get("quelle") == "Firmenwebsite" and FERN.search(f"{titel} {j.get('ort') or ''}"):
         return False, ["✗ Standort außerhalb des Umkreises"]
     if VERSICHERUNG_FIRMA.search(firma) or VERSICHERUNG_TITEL.search(titel):

@@ -2,7 +2,7 @@ name: JobRadar-Suche
 
 on:
   schedule:
-    - cron: "17 4 * * 1"   # jeden Montag früh
+    - cron: "23 2 * * *"   # jeden Tag früh (ca. 3–4 Uhr deutscher Zeit)
   workflow_dispatch:
     inputs:
       ort:
@@ -11,7 +11,7 @@ on:
         required: true
       minuten:
         description: "Max. Fahrzeit mit dem Auto (Minuten)"
-        default: "50"
+        default: "40"
         required: true
       begriffe:
         description: "Eigene Suchbegriffe, durch Komma getrennt (leer = Standardprofil)"
@@ -46,7 +46,7 @@ jobs:
       - name: Firmenliste und Arbeitsagentur
         env:
           ORT: ${{ github.event.inputs.ort || 'Ostercappeln' }}
-          MINUTEN: ${{ github.event.inputs.minuten || '50' }}
+          MINUTEN: ${{ github.event.inputs.minuten || '40' }}
           BEGRIFFE: ${{ github.event.inputs.begriffe }}
           MAX_FIRMEN: ${{ github.event.inputs.max_firmen }}
         run: |
@@ -60,7 +60,7 @@ jobs:
   crawlen:
     needs: vorbereiten
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -70,10 +70,12 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
+      - name: Browser installieren
+        run: python -m playwright install --with-deps chromium
       - uses: actions/download-artifact@v4
         with: { name: vorbereitung, path: arbeit }
       - name: Websites durchsuchen (Teil ${{ matrix.teil }})
-        run: python -u -m jobradar crawlen --teil ${{ matrix.teil }} --teile $TEILE --ordner arbeit --threads 48 --max-minuten 35
+        run: python -u -m jobradar crawlen --teil ${{ matrix.teil }} --teile $TEILE --ordner arbeit --threads 48 --max-minuten 30 --browser-minuten 35 --browser-parallel 6
       - uses: actions/upload-artifact@v4
         with: { name: "teil-${{ matrix.teil }}", path: "arbeit/teil_*.json", retention-days: 3 }
 
@@ -90,6 +92,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: pip install -r requirements.txt
+      - name: Browser installieren
+        run: python -m playwright install --with-deps chromium
       - uses: actions/download-artifact@v4
         with: { path: arbeit, merge-multiple: true }
       - name: Bewerten und Ergebnisseite bauen

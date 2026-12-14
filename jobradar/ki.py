@@ -39,12 +39,13 @@ def _seitentext(url):
         return ""
 
 
-def beschreibungen_laden(jobs, log=print, threads=32):
+def beschreibungen_laden(jobs, log=print, threads=48):
     """Lädt Text nur für Stellen, die nicht von vornherein ausscheiden."""
     from .jobboersen import ba_detail
-    kandidaten = [j for j in jobs if j.get("score", 0) >= 20 and len(j.get("text") or "") < 400]
+    # Großzügig: auch Stellen mit nur schwach passendem Titel lesen – der Text kann sie noch heben
+    kandidaten = [j for j in jobs if j.get("score", 0) >= 5 and len(j.get("text") or "") < 400]
     kandidaten.sort(key=lambda j: -j.get("score", 0))
-    kandidaten = kandidaten[:MAX_KI * 3]
+    kandidaten = kandidaten[:6000]
     log(f"  Lade {len(kandidaten)} Stellenbeschreibungen …")
 
     def holen(j):
@@ -56,6 +57,16 @@ def beschreibungen_laden(jobs, log=print, threads=32):
     with ThreadPoolExecutor(max_workers=threads) as ex:
         for j, t in zip(kandidaten, ex.map(holen, kandidaten)):
             if t:
+                j["text"] = t
+    # Was ohne Browser nicht lesbar war (JavaScript-Seiten), im Browser öffnen
+    rest = [j for j in kandidaten if len(j.get("text") or "") < 300 and j.get("score", 0) >= 20
+            and "arbeitsagentur.de" not in (j.get("url") or "")][:600]
+    if rest:
+        from . import browser
+        gelesen = browser.texte([j["url"] for j in rest], log=log)
+        for j in rest:
+            t = gelesen.get(j["url"]) or ""
+            if len(t) > len(j.get("text") or ""):
                 j["text"] = t
     return sum(1 for j in kandidaten if j.get("text"))
 

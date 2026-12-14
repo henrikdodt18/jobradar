@@ -27,6 +27,14 @@ BA_BREIT = ["Referent", "Assistent", "Assistenz", "Gesellschafter", "Vorstand", 
             "Export", "International"]
 
 
+# Die Arbeitsagentur liefert pro Abfrage höchstens ~1.000 Treffer. Ist diese Grenze erreicht,
+# wird dieselbe Suche noch einmal in kleineren Teilgebieten gestellt.
+TEILGEBIETE = {
+    "ostercappeln": ["Osnabrück", "Bramsche", "Melle", "Bad Essen", "Lübbecke", "Diepholz", "Damme",
+                     "Georgsmarienhütte", "Ibbenbüren", "Bünde", "Espelkamp", "Vechta", "Wallenhorst"],
+}
+
+
 def ba_suche(begriff, ort, umkreis_km, tage=60, log=print, max_seiten=5):
     jobs = []
     for ep in BA_ENDPUNKTE:
@@ -64,7 +72,7 @@ def _ba_eintrag(s):
             "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
             "datum": (s.get("datumErsteVeroeffentlichung") or "")[:10],
             "text": " ".join(s.get("alleBerufe") or []), "quelle": "Arbeitsagentur", "domain": "",
-            "ba_ref": ref,
+            "ba_ref": ref, "extern": s.get("externeUrl") or "",
         }
     ao = s.get("arbeitsort") or {}
     ko = ao.get("koordinaten") or {}
@@ -74,7 +82,7 @@ def _ba_eintrag(s):
         "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{s.get('refnr')}",
         "datum": (s.get("aktuelleVeroeffentlichungsdatum") or "")[:10],
         "text": s.get("beruf", ""), "quelle": "Arbeitsagentur", "domain": "",
-        "ba_ref": s.get("refnr", ""),
+        "ba_ref": s.get("refnr", ""), "extern": s.get("externeUrl") or "",
     }
 
 
@@ -97,9 +105,14 @@ def ba_detail(ref):
 def ba_alle(begriffe, ort, start, minuten, log=print):
     umkreis = min(200, geo.max_luftlinie_km(minuten))
     alle, gesehen = [], set()
-    liste = [(b, 5) for b in begriffe] + [(b, 10) for b in BA_BREIT if b not in begriffe]
+    liste = [(b, 10) for b in begriffe] + [(b, 10) for b in BA_BREIT if b not in begriffe]
+    teilgebiete = TEILGEBIETE.get(ort.strip().lower(), [])
     for b, seiten in liste:
         treffer = ba_suche(b, ort, umkreis, log=log, max_seiten=seiten)
+        if len(treffer) >= 990 and teilgebiete:
+            log(f"  '{b}': Obergrenze erreicht – frage {len(teilgebiete)} Teilgebiete einzeln ab")
+            for t in teilgebiete:
+                treffer += ba_suche(b, t, 15, log=log, max_seiten=10)
         neu = 0
         for j in treffer:
             k = (j["titel"].lower(), j["unternehmen"].lower(), j["ort"].lower())
@@ -116,6 +129,36 @@ def ba_alle(begriffe, ort, start, minuten, log=print):
     for j in alle:
         j.setdefault("fahrzeit", None)
     return [j for j in alle if j["fahrzeit"] is None or j["fahrzeit"] <= minuten]
+
+
+JOBBOERSEN_RX = re.compile(
+    r"arbeitsagentur|stepstone|indeed|monster|jobware|kimeta|stellenanzeigen\.de|xing|linkedin|meinestadt|"
+    r"kalaydo|gigajob|jobvector|absolventa|jobrapido|hokify|jobmensa|yourfirm|jobboerse|jobbörse|stellenmarkt|"
+    r"heyjobs|joblift|jooble|careerjet|stellenonline|jobs\.de|jobanzeiger|jobninja|azubiyo|ausbildung\.de|"
+    r"talent\.com|glassdoor|kununu|jobsuche|jobnews|noz\.de|nw\.de|wn\.de|ivz|jobcenter|karrieresprung|"
+    r"meinjob|jobs-in|jobstairs|unternehmen\.online|jobteaser|praktikum|job-?portal|personal|zeitarbeit|"
+    r"randstad|adecco|hays|manpower|persona|tempton|orizon|amadeus|bindan|piening|ferchau|brunel|akkodis", re.I)
+
+
+def arbeitgeber_firmen(ba_jobs):
+    """Arbeitgeber aus den BA-Treffern, die eine eigene Bewerbungsseite verlinken -> Firmenliste.
+    So werden auch Firmen durchsucht, die in OpenStreetMap fehlen."""
+    from urllib.parse import urlparse
+    out = {}
+    for j in ba_jobs:
+        u = j.get("extern") or ""
+        host = (urlparse(u).hostname or "").lower().removeprefix("www.")
+        if not host or JOBBOERSEN_RX.search(host):
+            continue
+        teile = [x for x in urlparse(u).path.split("/") if x]
+        geteilt = re.search(r"b-ite\.com|prospective\.ch|join\.com|smartrecruiters|greenhouse|lever\.co|"
+                            r"workable|myworkdayjobs|successfactors|softgarden\.de$|onlyfy\.jobs$", host)
+        key = host + ("/" + teile[0] if geteilt and teile else "")
+        if key not in out:
+            out[key] = {"name": j.get("unternehmen") or host, "website": u, "ort": j.get("ort", ""),
+                         "lat": j.get("lat"), "lon": j.get("lon"), "quelle": "Arbeitsagentur-Arbeitgeber",
+                         "fahrzeit": j.get("fahrzeit"), "domain": host}
+    return list(out.values())
 
 
 def such_links(begriffe, ort, umkreis_km):

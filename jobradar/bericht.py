@@ -83,6 +83,7 @@ details{{margin:18px 0}}
 <div class="kpi"><b>{s.get('stellen',0)}</b>Stellen gesamt</div>
 <div class="kpi"><b>{s.get('firmen',0)}</b>Websites durchsucht</div>
 <div class="kpi"><b>{s.get('mit_karriereseite',0)}</b>mit Karriereseite</div>
+<div class="kpi"><b>{s.get('browser_seiten',0)}</b>Karriereseiten im Browser geöffnet (+{s.get('browser_neu',0)} Stellen)</div>
 <div class="kpi"><b>{s.get('ki_bewertet',0)}</b>von KI gelesen</div>
 </div>
 <div class="ctl">
