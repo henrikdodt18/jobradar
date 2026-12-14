@@ -79,6 +79,8 @@ KEINE_STELLE = re.compile(
     r"\?|^(what|how|why|career paths?|from |summer|mehr zu|zur bewerbung|flyer|stellen für|unser |unsere |"
     r"erfahre|lerne|entdecke|so |wie |warum |was |karriere »|traineeprogramm finden)|jobs verfügbar|"
     r"stories?$|erfahrungsbericht|interview mit", re.I)
+BERICHT = re.compile(r"career|karriereweg|perspektive|perspective|direction|erfahrung|einblick|insight|"
+                     r"story|stories|blog|news|magazin|video|podcast|event|messe|tag der|webinar", re.I)
 GENDER = re.compile(r"\([^)]*[mwdfx]\s*/\s*[mwdfx][^)]*\)|m/w/d|w/m/d|all genders?|\(gn\)|\(d\)|\*in\b|:in\b|/in\b", re.I)
 PRAKTIKUM = re.compile(r"praktik|werkstudent|working student|internship|\bintern\b|ausbildung zu|"
                        r"duales? studium|abschlussarbeit|bachelorand|masterand|thesis", re.I)
@@ -96,7 +98,7 @@ def pruefe(j):
     gruende = []
 
     if KEINE_STELLE.search(titel) or (j.get("quelle") == "Firmenwebsite" and not GENDER.search(titel)
-                                       and len(titel.split()) < 2):
+                                       and (len(titel.split()) < 2 or ":" in titel or BERICHT.search(titel))):
         return False, ["✗ keine Stellenanzeige (Artikel/Navigation)"]
     if PRAKTIKUM.search(titel):
         return False, ["✗ Praktikum/Werkstudent/Ausbildung"]

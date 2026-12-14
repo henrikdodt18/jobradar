@@ -5,8 +5,10 @@ vielen Standorten (z.B. Dortmund, Duisburg, Hamburg). Hier wird der Ort aus dem 
 Feld der Anzeige, aus "Standort:/Arbeitsort:"-Angaben im Text oder aus Ortslisten im Titel gelesen,
 geocodiert und die Fahrzeit berechnet. Liegt KEIN genannter Ort im Umkreis, fliegt die Stelle raus.
 """
+import json
+import os
 import re
-from concurrent.futures import ThreadPoolExecutor
+import time
 
 from . import geo, net
 
@@ -49,24 +51,68 @@ def _orte(j):
     return list(dict.fromkeys(orte))[:6]
 
 
+CACHE_DATEI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "orte_cache.json")
+
+
+def _lade_cache():
+    try:
+        with open(CACHE_DATEI, encoding="utf-8") as f:
+            for k, v in json.load(f).items():
+                _cache[k] = tuple(v) if isinstance(v, list) else v
+    except Exception:
+        pass
+
+
+def _speichere_cache():
+    try:
+        with open(CACHE_DATEI, "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in _cache.items() if v}, f, ensure_ascii=False, indent=0, sort_keys=True)
+    except Exception:
+        pass
+
+
+def _photon(name, bias):
+    for versuch in range(4):
+        try:
+            r = net.get(geo.PHOTON, headers=geo.OSM_HEADER, timeout=15, max_sekunden=15,
+                        params={"q": name, "limit": 1, "lat": bias[0], "lon": bias[1], "lang": "de",
+                                "osm_tag": "place"})
+            if r.status_code in (429, 502, 503, 504):
+                time.sleep(4 * (versuch + 1))
+                continue
+            f = (r.json().get("features") or [None])[0]
+            if not f:
+                return None
+            if (f.get("properties") or {}).get("countrycode", "DE").upper() != "DE":
+                return "AUSLAND"
+            lon, lat = f["geometry"]["coordinates"]
+            return (float(lat), float(lon))
+        except Exception:
+            time.sleep(3 * (versuch + 1))
+    return "FEHLER"
+
+
+def _nominatim(name):
+    try:
+        r = net.get(geo.NOMINATIM, headers=geo.OSM_HEADER, timeout=15, max_sekunden=15,
+                    params={"q": name, "format": "json", "limit": 1, "featuretype": "settlement"})
+        d = r.json()
+        if d:
+            return (float(d[0]["lat"]), float(d[0]["lon"]))
+    except Exception:
+        pass
+    return None
+
+
 def _geocode(name, bias):
+    """Langsam und höflich (Ortsdienste drosseln sonst), mit dauerhaftem Zwischenspeicher."""
     k = name.lower()
     if k in _cache:
         return _cache[k]
-    pos = None
-    try:
-        r = net.get(geo.PHOTON, headers=geo.OSM_HEADER, timeout=15, max_sekunden=15,
-                    params={"q": name, "limit": 1, "lat": bias[0], "lon": bias[1], "lang": "de",
-                            "osm_tag": "place"})
-        f = (r.json().get("features") or [None])[0]
-        if f:
-            if (f.get("properties") or {}).get("countrycode", "DE").upper() not in ("DE",):
-                pos = "AUSLAND"
-            else:
-                lon, lat = f["geometry"]["coordinates"]
-                pos = (float(lat), float(lon))
-    except Exception:
-        pos = None
+    pos = _photon(name, bias)
+    if pos == "FEHLER":
+        pos = _nominatim(name)
+    time.sleep(1.1)
     _cache[k] = pos
     return pos
 
@@ -83,9 +129,16 @@ def pruefe_alle(jobs, start, minuten, log=print):
     namen = sorted({o for v in plan.values() for o in v})
     if not namen:
         return 0
+    _lade_cache()
+    # Orte mit bekannten Koordinaten (aus den Arbeitsagentur-Anzeigen) direkt übernehmen
+    for j in jobs:
+        if j.get("lat") and j.get("lon") and j.get("ort"):
+            _cache.setdefault(j["ort"].split(",")[0].strip().lower(), (j["lat"], j["lon"]))
     log(f"  Arbeitsorte: {len(namen)} verschiedene Orte aus {len(plan)} Anzeigen werden geprüft …")
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        coords = dict(zip(namen, ex.map(lambda n: _geocode(n, start), namen)))
+    coords = {}
+    for n in namen[:250]:
+        coords[n] = _geocode(n, start)
+    _speichere_cache()
     ausland = {n for n in namen if coords.get(n) == "AUSLAND"}
     bekannt = [n for n in namen if coords.get(n) and n not in ausland]
     zeiten = dict(zip(bekannt, geo.fahrzeiten(start, [coords[n] for n in bekannt], log))) if bekannt else {}
