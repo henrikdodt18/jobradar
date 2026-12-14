@@ -59,6 +59,15 @@ def ba_suche(begriff, ort, umkreis_km, tage=60, log=print, max_seiten=5):
     return jobs
 
 
+def _link(s, ref):
+    """Direkt zur Anzeige beim Unternehmen, wenn die Arbeitsagentur sie verlinkt (sonst BA-Seite)."""
+    ext = s.get("externeURL") or s.get("externeUrl") or ""
+    if ext.startswith("http") and not re.search(r"arbeitsagentur|stepstone|indeed|monster|jobware|kimeta|"
+                                               r"stellenanzeigen\.de|meinestadt|jobrapido|jooble", ext, re.I):
+        return ext
+    return f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}"
+
+
 def _ba_eintrag(s):
     """Versteht das neue (v6) und das alte (v4) Antwortformat."""
     if "stellenangebotsTitel" in s or "stellenlokationen" in s:
@@ -69,10 +78,10 @@ def _ba_eintrag(s):
             "titel": s.get("stellenangebotsTitel") or s.get("hauptberuf", ""),
             "unternehmen": s.get("firma", ""), "ort": adr.get("ort", ""),
             "lat": lok.get("breite"), "lon": lok.get("laenge"),
-            "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
+            "url": _link(s, ref),
             "datum": (s.get("datumErsteVeroeffentlichung") or "")[:10],
             "text": " ".join(s.get("alleBerufe") or []), "quelle": "Arbeitsagentur", "domain": "",
-            "ba_ref": ref, "extern": s.get("externeUrl") or "",
+            "ba_ref": ref, "extern": (s.get("externeURL") or s.get("externeUrl") or ""),
         }
     ao = s.get("arbeitsort") or {}
     ko = ao.get("koordinaten") or {}
@@ -82,24 +91,31 @@ def _ba_eintrag(s):
         "url": s.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{s.get('refnr')}",
         "datum": (s.get("aktuelleVeroeffentlichungsdatum") or "")[:10],
         "text": s.get("beruf", ""), "quelle": "Arbeitsagentur", "domain": "",
-        "ba_ref": s.get("refnr", ""), "extern": s.get("externeUrl") or "",
+        "ba_ref": s.get("refnr", ""), "extern": (s.get("externeURL") or s.get("externeUrl") or ""),
     }
 
 
-def ba_detail(ref):
-    """Volltext der Anzeige bei der Arbeitsagentur (Aufgaben, Anforderungen)."""
+def ba_detail_daten(ref):
+    """Volltext der Anzeige bei der Arbeitsagentur + deren eigene Kennzeichnung als
+    private Arbeitsvermittlung / Arbeitnehmerüberlassung."""
     if not ref:
-        return ""
+        return {}
     try:
         r = net.get(BA_DETAIL + base64.b64encode(ref.encode()).decode(), headers=BA_HEADER, max_sekunden=15)
         if r.status_code >= 400:
-            return ""
+            return {}
         d = r.json()
         teile = [d.get("stellenangebotsTitel") or d.get("titel") or "",
                  d.get("stellenangebotsBeschreibung") or d.get("stellenbeschreibung") or ""]
-        return re.sub(r"\s+", " ", " ".join(teile)).strip()[:8000]
+        return {"text": re.sub(r"\s+", " ", " ".join(teile)).strip()[:8000],
+                "vermittler": bool(d.get("istPrivateArbeitsvermittlung") or d.get("istArbeitnehmerUeberlassung")),
+                "extern": d.get("externeURL") or ""}
     except Exception:
-        return ""
+        return {}
+
+
+def ba_detail(ref):
+    return ba_detail_daten(ref).get("text", "")
 
 
 def ba_alle(begriffe, ort, start, minuten, log=print):

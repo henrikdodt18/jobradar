@@ -41,7 +41,7 @@ def _seitentext(url):
 
 def beschreibungen_laden(jobs, log=print, threads=48):
     """Lädt Text nur für Stellen, die nicht von vornherein ausscheiden."""
-    from .jobboersen import ba_detail
+    from .jobboersen import ba_detail_daten
     # Großzügig: auch Stellen mit nur schwach passendem Titel lesen – der Text kann sie noch heben
     kandidaten = [j for j in jobs if j.get("score", 0) >= 5 and len(j.get("text") or "") < 400]
     kandidaten.sort(key=lambda j: -j.get("score", 0))
@@ -49,7 +49,12 @@ def beschreibungen_laden(jobs, log=print, threads=48):
     log(f"  Lade {len(kandidaten)} Stellenbeschreibungen …")
 
     def holen(j):
-        t = ba_detail(j.get("ba_ref")) if j.get("ba_ref") else ""
+        t = ""
+        if j.get("ba_ref"):
+            d = ba_detail_daten(j["ba_ref"])
+            t = d.get("text", "")
+            if d.get("vermittler"):
+                j["ba_vermittler"] = True
         if len(t) < 300 and "arbeitsagentur.de/jobsuche" not in (j.get("url") or ""):
             t = _seitentext(j.get("url")) or t
         return t

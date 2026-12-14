@@ -92,6 +92,8 @@ def pruefe(j):
         return False, ["✗ Standort außerhalb des Umkreises"]
     if VERSICHERUNG_FIRMA.search(firma) or VERSICHERUNG_TITEL.search(titel):
         return False, ["✗ Versicherung/Finanzvertrieb"]
+    if j.get("ba_vermittler"):
+        return False, ["✗ laut Arbeitsagentur private Arbeitsvermittlung/Zeitarbeit"]
     if VERMITTLER_FIRMA.search(firma) or (not BERATUNG.search(firma) and VERMITTLER_TEXT.search(text[:6000])):
         return False, ["✗ Personalvermittler/Zeitarbeit"]
 
