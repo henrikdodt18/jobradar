@@ -8,12 +8,12 @@ from urllib.parse import urlparse
 from . import geo, net
 
 OVERPASS = [
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",  # war zuletzt am zuverlässigsten
     "https://overpass-api.de/api/interpreter",
     "https://lz4.overpass-api.de/api/interpreter",
     "https://z.overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
 # Letzte erfolgreiche Firmenliste – springt ein, wenn alle Kartenserver gleichzeitig ausfallen
 OSM_CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "osm_cache.json")
@@ -89,14 +89,14 @@ out center tags;"""
     import json
     import time
     data = None
-    ende = time.time() + 25 * 60  # höchstens 25 min auf die Kartenserver warten, dann Ersatzliste
+    ende = time.time() + 40 * 60  # höchstens 40 min auf die Kartenserver warten, dann Ersatzliste
     for runde in range(3):
         for ep in OVERPASS:
             if time.time() > ende:
                 break
             try:
                 log(f"  Overpass-Abfrage ({radius_km:.0f} km Luftlinie) über {urlparse(ep).netloc} …")
-                r = net.session().post(ep, data={"data": q}, timeout=(15, 400), headers=geo.OSM_HEADER)
+                r = net.session().post(ep, data={"data": q}, timeout=(10, 400), headers=geo.OSM_HEADER)
                 r.raise_for_status()
                 data = r.json()
                 if not data.get("elements"):
