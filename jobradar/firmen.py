@@ -9,9 +9,14 @@ from . import geo, net
 
 OVERPASS = [
     "https://overpass-api.de/api/interpreter",
+    "https://lz4.overpass-api.de/api/interpreter",
+    "https://z.overpass-api.de/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ]
+# Letzte erfolgreiche Firmenliste – springt ein, wenn alle Kartenserver gleichzeitig ausfallen
+OSM_CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "osm_cache.json")
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 STARTLISTE = os.path.join(HIER, "startliste_region.csv")
@@ -81,19 +86,38 @@ def osm_firmen(lat, lon, radius_km, mit_laeden=False, log=print):
   nwr["url"]["name"](around:{r_m},{lat},{lon});
 );
 out center tags;"""
+    import json
+    import time
     data = None
-    for ep in OVERPASS:
-        try:
-            log(f"  Overpass-Abfrage ({radius_km:.0f} km Luftlinie) über {urlparse(ep).netloc} …")
-            r = net.session().post(ep, data={"data": q}, timeout=660, headers=geo.OSM_HEADER)
-            r.raise_for_status()
-            data = r.json()
+    for runde in range(3):
+        for ep in OVERPASS:
+            try:
+                log(f"  Overpass-Abfrage ({radius_km:.0f} km Luftlinie) über {urlparse(ep).netloc} …")
+                r = net.session().post(ep, data={"data": q}, timeout=660, headers=geo.OSM_HEADER)
+                r.raise_for_status()
+                data = r.json()
+                if not data.get("elements"):
+                    raise ValueError("leer")
+                break
+            except Exception as e:
+                data = None
+                log(f"  {urlparse(ep).netloc} fehlgeschlagen: {e.__class__.__name__}")
+        if data is not None:
             break
-        except Exception as e:
-            log(f"  {urlparse(ep).netloc} fehlgeschlagen: {e.__class__.__name__}")
+        if runde < 2:
+            log("  Alle Kartenserver ausgelastet – neuer Versuch in 60 s")
+            time.sleep(60)
     if data is None:
-        log("  OpenStreetMap nicht erreichbar – nur Start- und eigene Liste werden genutzt.")
-        return []
+        try:
+            with open(OSM_CACHE, encoding="utf-8") as f:
+                cache = json.load(f)
+            firmen = [x for x in cache["firmen"] if geo.luftlinie_km((lat, lon), (x["lat"], x["lon"])) <= radius_km]
+            log(f"  OpenStreetMap nicht erreichbar – nutze gespeicherte Firmenliste vom {cache.get('stand')} "
+                f"({len(firmen)} Unternehmen)")
+            return firmen
+        except Exception:
+            log("  OpenStreetMap nicht erreichbar und keine gespeicherte Liste – nur Start-/eigene Liste.")
+            return []
     firmen = []
     for el in data.get("elements", []):
         tags = el.get("tags", {})
@@ -112,6 +136,12 @@ out center tags;"""
             "quelle": "OSM",
         })
     log(f"  {len(firmen)} Unternehmen mit Website in OSM gefunden")
+    try:
+        from datetime import date
+        with open(OSM_CACHE, "w", encoding="utf-8") as f:
+            json.dump({"stand": date.today().isoformat(), "firmen": firmen}, f, ensure_ascii=False)
+    except Exception:
+        pass
     return firmen
 
 

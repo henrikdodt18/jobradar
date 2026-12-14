@@ -54,6 +54,13 @@ jobs:
           [ -n "$BEGRIFFE" ] && ARGS+=(--begriffe "$BEGRIFFE")
           [ -n "$MAX_FIRMEN" ] && ARGS+=(--max-firmen "$MAX_FIRMEN")
           python -u -m jobradar vorbereiten "${ARGS[@]}"
+      - name: Firmenliste sichern (Ersatz bei Kartenserver-Ausfall)
+        run: |
+          git config user.name "jobradar-bot"
+          git config user.email "jobradar-bot@users.noreply.github.com"
+          git add -f osm_cache.json 2>/dev/null || true
+          git commit -m "Firmenliste $(date +%F)" -q || true
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done || true
       - uses: actions/upload-artifact@v4
         with: { name: vorbereitung, path: arbeit, retention-days: 3 }
 
@@ -115,4 +122,11 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: { path: seite }
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Kurz warten, falls GitHub beim Veröffentlichen hakt
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 90
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
