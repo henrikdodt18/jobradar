@@ -89,11 +89,14 @@ out center tags;"""
     import json
     import time
     data = None
+    ende = time.time() + 20 * 60  # höchstens 20 min auf die Kartenserver warten, dann Ersatzliste
     for runde in range(3):
         for ep in OVERPASS:
+            if time.time() > ende:
+                break
             try:
                 log(f"  Overpass-Abfrage ({radius_km:.0f} km Luftlinie) über {urlparse(ep).netloc} …")
-                r = net.session().post(ep, data={"data": q}, timeout=660, headers=geo.OSM_HEADER)
+                r = net.session().post(ep, data={"data": q}, timeout=(15, 240), headers=geo.OSM_HEADER)
                 r.raise_for_status()
                 data = r.json()
                 if not data.get("elements"):
@@ -104,7 +107,7 @@ out center tags;"""
                 log(f"  {urlparse(ep).netloc} fehlgeschlagen: {e.__class__.__name__}")
         if data is not None:
             break
-        if runde < 2:
+        if runde < 2 and time.time() < ende:
             log("  Alle Kartenserver ausgelastet – neuer Versuch in 60 s")
             time.sleep(60)
     if data is None:
