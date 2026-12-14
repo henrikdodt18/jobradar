@@ -157,27 +157,48 @@ async def _firma(browser, firma, sem, budget_ende, pro_firma=90):
         return firma, jobs, len(besucht)
 
 
-async def _alle(firmen, parallel, max_minuten, log):
+async def _alle(firmen, parallel, max_minuten, log, ergebnisse):
     from playwright.async_api import async_playwright
     budget_ende = time.time() + max_minuten * 60
-    ergebnisse = []
     async with async_playwright() as p:
         exe = os.environ.get("JOBRADAR_CHROMIUM") or None
         browser = await p.chromium.launch(executable_path=exe,
                                           args=["--no-sandbox", "--disable-dev-shm-usage"])
         sem = asyncio.Semaphore(parallel)
-        tasks = [asyncio.create_task(_firma(browser, f, sem, budget_ende)) for f in firmen]
-        fertig = 0
-        for t in asyncio.as_completed(tasks):
+
+        async def sicher(f):
+            # harte Grenze je Firma – eine hängende Seite darf nichts blockieren
             try:
-                ergebnisse.append(await t)
+                ergebnisse.append(await asyncio.wait_for(_firma(browser, f, sem, budget_ende), 150))
             except Exception:
                 pass
-            fertig += 1
-            if fertig % 50 == 0:
-                log(f"  Browser: {fertig}/{len(firmen)} Firmen")
-        await browser.close()
-    return ergebnisse
+
+        tasks = [asyncio.create_task(sicher(f)) for f in firmen]
+        rest = max(5, budget_ende - time.time())
+        await asyncio.wait(tasks, timeout=rest)
+        for t in tasks:
+            t.cancel()
+        try:
+            await asyncio.wait_for(browser.close(), 10)
+        except Exception:
+            pass
+
+
+def _im_thread(ziel, max_minuten, log):
+    """Startet die Browser-Arbeit in einem eigenen Thread und wartet höchstens max_minuten+2."""
+    import threading
+    th = threading.Thread(target=lambda: _sicher_run(ziel, log), daemon=True)
+    th.start()
+    th.join(max_minuten * 60 + 120)
+    if th.is_alive():
+        log("  Browser: Zeitgrenze erreicht – nehme bisherige Ergebnisse")
+
+
+def _sicher_run(coro_fn, log):
+    try:
+        asyncio.run(coro_fn())
+    except Exception as e:
+        log(f"  Browser-Fehler: {e.__class__.__name__}: {str(e)[:150]}")
 
 
 def rendere(firmen, parallel=6, max_minuten=25, log=print):
@@ -185,11 +206,9 @@ def rendere(firmen, parallel=6, max_minuten=25, log=print):
     if not firmen:
         return []
     log(f"3b) Öffne {len(firmen)} Karriereseiten im Browser ({parallel} parallel, max. {max_minuten} min) …")
-    try:
-        return asyncio.run(_alle(firmen, parallel, max_minuten, log))
-    except Exception as e:
-        log(f"  Browser nicht verfügbar: {e.__class__.__name__}: {e}")
-        return []
+    ergebnisse = []
+    _im_thread(lambda: _alle(firmen, parallel, max_minuten, log, ergebnisse), max_minuten, log)
+    return list(ergebnisse)
 
 
 async def _text(browser, url, sem):
@@ -222,27 +241,28 @@ async def _text(browser, url, sem):
         return url, text
 
 
-async def _texte(urls, parallel, max_minuten):
+async def _texte(urls, parallel, max_minuten, out):
     from playwright.async_api import async_playwright
-    out = {}
     async with async_playwright() as p:
         exe = os.environ.get("JOBRADAR_CHROMIUM") or None
         browser = await p.chromium.launch(executable_path=exe, args=["--no-sandbox", "--disable-dev-shm-usage"])
         sem = asyncio.Semaphore(parallel)
-        tasks = [asyncio.create_task(_text(browser, u, sem)) for u in urls]
-        try:
-            for t in asyncio.as_completed(tasks, timeout=max_minuten * 60):
-                try:
-                    u, txt = await t
-                    out[u] = txt
-                except Exception:
-                    pass
-        except Exception:
-            pass
+
+        async def sicher(u):
+            try:
+                url, txt = await asyncio.wait_for(_text(browser, u, sem), 120)
+                out[url] = txt
+            except Exception:
+                pass
+
+        tasks = [asyncio.create_task(sicher(u)) for u in urls]
+        await asyncio.wait(tasks, timeout=max_minuten * 60)
         for t in tasks:
             t.cancel()
-        await browser.close()
-    return out
+        try:
+            await asyncio.wait_for(browser.close(), 10)
+        except Exception:
+            pass
 
 
 def texte(urls, parallel=8, max_minuten=15, log=print):
@@ -251,8 +271,6 @@ def texte(urls, parallel=8, max_minuten=15, log=print):
     if not urls:
         return {}
     log(f"  Öffne {len(urls)} Anzeigen im Browser, deren Text sonst nicht lesbar ist …")
-    try:
-        return asyncio.run(_texte(urls, parallel, max_minuten))
-    except Exception as e:
-        log(f"  Browser nicht verfügbar: {e.__class__.__name__}")
-        return {}
+    out = {}
+    _im_thread(lambda: _texte(urls, parallel, max_minuten, out), max_minuten, log)
+    return dict(out)
