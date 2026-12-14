@@ -89,14 +89,14 @@ out center tags;"""
     import json
     import time
     data = None
-    ende = time.time() + 20 * 60  # höchstens 20 min auf die Kartenserver warten, dann Ersatzliste
+    ende = time.time() + 25 * 60  # höchstens 25 min auf die Kartenserver warten, dann Ersatzliste
     for runde in range(3):
         for ep in OVERPASS:
             if time.time() > ende:
                 break
             try:
                 log(f"  Overpass-Abfrage ({radius_km:.0f} km Luftlinie) über {urlparse(ep).netloc} …")
-                r = net.session().post(ep, data={"data": q}, timeout=(15, 240), headers=geo.OSM_HEADER)
+                r = net.session().post(ep, data={"data": q}, timeout=(15, 400), headers=geo.OSM_HEADER)
                 r.raise_for_status()
                 data = r.json()
                 if not data.get("elements"):
