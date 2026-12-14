@@ -75,6 +75,15 @@ BERATUNG = re.compile(
     r"schwerdtfeger|kpmg|dornbach|ETL\b", re.I)
 
 
+KEINE_STELLE = re.compile(
+    r"\?|^(what|how|why|career paths?|from |summer|mehr zu|zur bewerbung|flyer|stellen für|unser |unsere |"
+    r"erfahre|lerne|entdecke|so |wie |warum |was |karriere »|traineeprogramm finden)|jobs verfügbar|"
+    r"stories?$|erfahrungsbericht|interview mit", re.I)
+GENDER = re.compile(r"\([^)]*[mwdfx]\s*/\s*[mwdfx][^)]*\)|m/w/d|w/m/d|all genders?|\(gn\)|\(d\)|\*in\b|:in\b|/in\b", re.I)
+PRAKTIKUM = re.compile(r"praktik|werkstudent|working student|internship|\bintern\b|ausbildung zu|"
+                       r"duales? studium|abschlussarbeit|bachelorand|masterand|thesis", re.I)
+
+
 def _saetze(text):
     return re.split(r"(?<=[.!?])\s+|\n+|[••*]\s|;\s", text)
 
@@ -86,6 +95,11 @@ def pruefe(j):
     text = j.get("text") or ""
     gruende = []
 
+    if KEINE_STELLE.search(titel) or (j.get("quelle") == "Firmenwebsite" and not GENDER.search(titel)
+                                       and len(titel.split()) < 2):
+        return False, ["✗ keine Stellenanzeige (Artikel/Navigation)"]
+    if PRAKTIKUM.search(titel):
+        return False, ["✗ Praktikum/Werkstudent/Ausbildung"]
     if j.get("ort_raus"):
         return False, [j["ort_raus"]]
     if j.get("quelle") == "Firmenwebsite" and FERN.search(f"{titel} {j.get('ort') or ''}"):

@@ -13,6 +13,7 @@ from . import geo, net
 FELD_RX = re.compile(
     r"(?:standorte?|arbeitsorte?|einsatzorte?|dienstorte?|dienstsitz|location|locations|arbeitsplatz)"
     r"\s*[:：]\s*([^\n|•;:]{3,90})", re.I)
+TITEL_IN_RX = re.compile(r"\bin ([A-ZÄÖÜ][a-zäöüß]+(?:[ -][A-ZÄÖÜ][a-zäöüß]+)?)\s*(?:\(|m/w|w/m|$|,| -)")
 TITEL_LISTE_RX = re.compile(r",\s*([A-ZÄÖÜ][^,()]{2,40}(?:,[A-ZÄÖÜ][^,()]{2,40})+)\s*$")
 UEBERALL_RX = re.compile(r"remote|home\s*-?office|mobil(es)?\s+arbeit|deutschlandweit|bundesweit|"
                          r"\bhybrid\b|ortsunabhängig|germany-wide", re.I)
@@ -31,6 +32,9 @@ def _orte(j):
     m = TITEL_LISTE_RX.search(j.get("titel") or "")
     if m:
         roh.append(m.group(1))
+    m = TITEL_IN_RX.search(j.get("titel") or "")
+    if m:
+        roh.append(m.group(1))
     for m in FELD_RX.finditer((j.get("text") or "")[:6000]):
         roh.append(m.group(1))
     orte = []
@@ -39,6 +43,7 @@ def _orte(j):
             return None  # ortsunabhängig -> nicht aussortieren
         for t in re.split(r",|/|\||\bund\b|\boder\b|\s-\s|·", r):
             t = re.sub(r"\(.*?\)|\d{5}|\bbei\b.*$", "", t).strip(" .-–")
+            t = re.sub(r"\ba\.\s*", "am ", re.sub(r"\bi\.\s*", "im ", t))
             if 3 <= len(t) <= 35 and t[:1].isupper() and not KEIN_ORT.match(t) and len(t.split()) <= 4:
                 orte.append(t)
     return list(dict.fromkeys(orte))[:6]
@@ -54,9 +59,12 @@ def _geocode(name, bias):
                     params={"q": name, "limit": 1, "lat": bias[0], "lon": bias[1], "lang": "de",
                             "osm_tag": "place"})
         f = (r.json().get("features") or [None])[0]
-        if f and (f.get("properties") or {}).get("countrycode", "DE").upper() in ("DE", "NL"):
-            lon, lat = f["geometry"]["coordinates"]
-            pos = (float(lat), float(lon))
+        if f:
+            if (f.get("properties") or {}).get("countrycode", "DE").upper() not in ("DE",):
+                pos = "AUSLAND"
+            else:
+                lon, lat = f["geometry"]["coordinates"]
+                pos = (float(lat), float(lon))
     except Exception:
         pos = None
     _cache[k] = pos
@@ -78,12 +86,17 @@ def pruefe_alle(jobs, start, minuten, log=print):
     log(f"  Arbeitsorte: {len(namen)} verschiedene Orte aus {len(plan)} Anzeigen werden geprüft …")
     with ThreadPoolExecutor(max_workers=4) as ex:
         coords = dict(zip(namen, ex.map(lambda n: _geocode(n, start), namen)))
-    bekannt = [n for n in namen if coords.get(n)]
+    ausland = {n for n in namen if coords.get(n) == "AUSLAND"}
+    bekannt = [n for n in namen if coords.get(n) and n not in ausland]
     zeiten = dict(zip(bekannt, geo.fahrzeiten(start, [coords[n] for n in bekannt], log))) if bekannt else {}
     raus = 0
     for j in kandidaten:
-        o = [n for n in plan.get(id(j), []) if n in zeiten]
+        alle = plan.get(id(j), [])
+        o = [n for n in alle if n in zeiten]
         if not o:
+            if alle and all(n in ausland for n in alle):
+                j["ort_raus"] = f"✗ Arbeitsort {alle[0]} im Ausland"
+                raus += 1
             continue
         bester = min(o, key=lambda n: zeiten[n])
         if zeiten[bester] <= minuten + 3:
