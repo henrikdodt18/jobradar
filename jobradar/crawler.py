@@ -39,6 +39,10 @@ TITEL_HINT_RX = re.compile(
     r"sachbearbeit|mitarbeiter|analyst|projekt|produkt|marketing|einkauf|buyer|officer|"
     r"\(m/|\(w/|\(d/", re.I)
 
+# Links auf Jobbörsen-Empfehlungen ("ähnliche Jobs") sind Stellen anderer Firmen
+FREMD_RX = re.compile(r"get-in-it\.de|related[_-]?jobs|aehnliche|ähnliche|similar[_-]?jobs|"
+                      r"stepstone\.de|indeed\.|monster\.de|kimeta\.de|jobware\.de", re.I)
+
 MAX_SEITEN = 8
 ZEITBUDGET = 75  # Sekunden pro Website, damit hängende Seiten den Lauf nicht bremsen
 RATE_PFADE = ["/karriere", "/jobs", "/de/karriere", "/career", "/careers", "/stellenangebote",
@@ -278,6 +282,8 @@ def crawl_firma(firma, log=None):
     # Duplikate raus
     gesehen, eindeutig = set(), []
     for j in jobs:
+        if FREMD_RX.search(j.get("url") or ""):
+            continue
         key = re.sub(r"\W+", "", j["titel"].lower())
         if len(key) < 5 or key in gesehen:
             continue
@@ -297,6 +303,8 @@ def fertigstellen(firma, jobs):
     """Gleiche Nachbearbeitung für Browser-Funde wie in crawl_firma."""
     gesehen, out = set(), []
     for j in jobs:
+        if FREMD_RX.search(j.get("url") or ""):
+            continue
         j["titel"] = _sauber(j.get("titel", ""))
         key = re.sub(r"\W+", "", j["titel"].lower())
         if len(key) < 5 or key in gesehen:

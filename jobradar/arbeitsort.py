@@ -31,6 +31,9 @@ def _orte(j):
     roh = []
     if j.get("ort"):
         roh.append(j["ort"])
+    w = re.search(r"myworkdayjobs\.com/[^/]+/[^/]+/job/([^/]+)/", j.get("url") or "")
+    if w:  # Workday-Links enthalten den Standort, z.B. .../job/Madrid/...
+        roh.append(re.sub(r"[-_]+", " ", w.group(1)))
     m = TITEL_LISTE_RX.search(j.get("titel") or "")
     if m:
         roh.append(m.group(1))

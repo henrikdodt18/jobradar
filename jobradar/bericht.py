@@ -91,6 +91,7 @@ details{{margin:18px 0}}
 <select id="kat"><option value="">Alle Kategorien</option><option selected>Top-Match + Interessant</option>
 <option>Top-Match</option><option>Interessant</option><option>Nicht prüfbar</option><option>Aussortiert</option><option>Vielleicht</option><option>Unpassend</option></select>
 <label><input type="checkbox" id="nurneu"> nur neue</label>
+<label><input type="checkbox" id="nurtrainee"> nur Trainee</label>
 <span id="anz"></span></div>
 <div class="wrap"><table id="t"><thead><tr><th data-k="score">Score</th><th data-k="titel">Stelle</th>
 <th data-k="unternehmen">Unternehmen</th><th data-k="ort">Ort</th><th data-k="fahrzeit">Fahrzeit</th>
@@ -102,9 +103,9 @@ const D={json.dumps(daten, ensure_ascii=False).replace("</", "<\\/")};
 let sk="score",sd=-1;
 function esc(s){{return (s??"").toString().replace(/[&<>"]/g,c=>({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}}[c]))}}
 function r(){{
- const q=document.getElementById('q').value.toLowerCase(),k=document.getElementById('kat').value,n=document.getElementById('nurneu').checked;
+ const q=document.getElementById('q').value.toLowerCase(),k=document.getElementById('kat').value,n=document.getElementById('nurneu').checked,tr=document.getElementById('nurtrainee').checked;
  let rows=D.filter(j=>(!q||[j.titel,j.unternehmen,j.ort].join(' ').toLowerCase().includes(q))
-  &&(!k||(k==='Top-Match + Interessant'?['Top-Match','Interessant'].includes(j.kategorie):j.kategorie===k))&&(!n||j.neu));
+  &&(!k||(k==='Top-Match + Interessant'?['Top-Match','Interessant'].includes(j.kategorie):j.kategorie===k))&&(!n||j.neu)&&(!tr||/trainee|graduate|einstiegsprogramm|direkteinstieg/i.test(j.titel||'')));
  rows.sort((a,b)=>{{const x=a[sk]??'',y=b[sk]??'';return (x>y?1:x<y?-1:0)*sd}});
  document.getElementById('anz').textContent=rows.length+' Stellen';
  document.querySelector('#t tbody').innerHTML=rows.map(j=>`<tr class="${{j.kategorie}}"><td title="${{esc(j.gruende)}}">${{j.score}}</td>
@@ -113,7 +114,7 @@ function r(){{
  <td>${{esc(j.quelle)}}</td><td>${{esc(j.datum)}}</td></tr>`).join('');
 }}
 document.querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{{const k=th.dataset.k;sd=(sk===k)?-sd:(k==='score'?-1:1);sk=k;r()}});
-['q','kat','nurneu'].forEach(id=>document.getElementById(id).addEventListener('input',r));
+['q','kat','nurneu','nurtrainee'].forEach(id=>document.getElementById(id).addEventListener('input',r));
 r();
 </script></body></html>"""
     with open(pfad, "w", encoding="utf-8") as f:
