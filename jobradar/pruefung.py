@@ -48,7 +48,7 @@ VERMITTLER_FIRMA = re.compile(
     r"eurojob|hinnenthal|gulp\b|solcom|etengo|westhouse|computer futures|sthree|darwin recruitment|"
     r"harvey nash|modis|akkodis|ferchau|brunel|expertum|bindan|piening|timepartner|start ?people|"
     r"trenkwalder|jobs in time|dekra arbeit|unique personal|consultnet|freelancermap|kienbaum|rundstedt|i-potentials|experteer|consulting\b.*\b(personal|hr)\b|"
-    r"\bhr[- ]?(consult|partner|service)|talent(s|partner| solutions)|jobs?\s*gmbh|karriere\s*gmbh", re.I)
+    r"\bhr[- ]?(consult|partner|service|solutions)|talent(s|partner| solutions)|jobs?\s*gmbh|karriere\s*gmbh", re.I)
 VERMITTLER_TEXT = re.compile(
     r"(für|im auftrag) (unseres|eines|unserer) (kunden|mandanten|klienten|auftraggeber)\b|"
     r"\bunser(e[mn]?)? (kunde|mandant|auftraggeber|klient)\b|"
@@ -77,8 +77,11 @@ BERATUNG = re.compile(
 
 KEINE_STELLE = re.compile(
     r"\?|^(what|how|why|career paths?|from |summer|mehr zu|zur bewerbung|flyer|stellen für|unser |unsere |"
-    r"erfahre|lerne|entdecke|so |wie |warum |was |karriere »|traineeprogramm finden)|jobs verfügbar|"
+    r"erfahre|lerne|entdecke|so |wie |warum |was |karriere »|traineeprogramm finden|traineejobs)|jobs verfügbar|"
     r"stories?$|erfahrungsbericht|interview mit", re.I)
+# Seiten eines Traineeprogramms sind echte Einstiegsangebote, auch ohne (m/w/d) im Titel
+TRAINEE_PROGRAMM = re.compile(r"^(unser(e|en)?\s+)?(management[- ])?(trainee(s|ship|-?programm?e?|\s+program(me)?)?|"
+                              r"graduate\s+program(me)?|einstiegsprogramm)\s*$", re.I)
 BERICHT = re.compile(r"career|karriereweg|perspektive|perspective|direction|erfahrung|einblick|insight|"
                      r"story|stories|blog|news|magazin|video|podcast|event|messe|tag der|webinar", re.I)
 GENDER = re.compile(r"\([^)]*[mwdfx]\s*/\s*[mwdfx][^)]*\)|m/w/d|w/m/d|all genders?|\(gn\)|\(d\)|\*in\b|:in\b|/in\b", re.I)
@@ -97,7 +100,8 @@ def pruefe(j):
     text = j.get("text") or ""
     gruende = []
 
-    if KEINE_STELLE.search(titel) or (j.get("quelle") == "Firmenwebsite" and not GENDER.search(titel)
+    programm = bool(TRAINEE_PROGRAMM.match(titel.strip()))
+    if KEINE_STELLE.search(titel) or (j.get("quelle") == "Firmenwebsite" and not GENDER.search(titel) and not programm
                                        and (len(titel.split()) < 2 or ":" in titel or BERICHT.search(titel))):
         return False, ["✗ keine Stellenanzeige (Artikel/Navigation)"]
     if PRAKTIKUM.search(titel):
