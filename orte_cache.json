@@ -164,6 +164,10 @@
 52.0617609,
 8.3414726
 ],
+"hamburg": [
+53.5501721,
+10.0013165
+],
 "hamburg umfang": "AUSLAND",
 "hamm start": [
 51.2035725,
@@ -172,6 +176,10 @@
 "hannover": [
 52.3744779,
 9.7385532
+],
+"hannover ihre aufgaben": [
+52.2997909,
+9.6720489
 ],
 "hasbergen": [
 52.236648,
@@ -220,6 +228,10 @@
 "kamen": [
 51.5918019,
 7.6616804
+],
+"karlsdorf neuthard": [
+49.1353209,
+8.5304408
 ],
 "kirchlengern": [
 52.185681,
@@ -294,6 +306,7 @@
 51.9488088,
 8.2784575
 ],
+"mauthausen": "AUSLAND",
 "melle": [
 52.2185546,
 8.2698664
@@ -307,6 +320,10 @@
 6.8712797
 ],
 "nc branch location": "AUSLAND",
+"neu isenburg": [
+50.0552494,
+8.695738
+],
 "neuenkirchen bei bramsche": [
 52.420968,
 7.830657
@@ -322,6 +339,10 @@
 "oer-erkenschwick": [
 51.6398512,
 7.2605914
+],
+"osnabrck": [
+52.2719595,
+8.047635
 ],
 "osnabrück": [
 52.2769398,
@@ -341,11 +362,23 @@
 9.7606529
 ],
 "peachtree city": "AUSLAND",
+"polch": [
+50.298748,
+7.3129547
+],
+"preußisch oldendorf": [
+52.302717,
+8.4812933
+],
 "queensland": "AUSLAND",
 "radnor": "AUSLAND",
 "rahden": [
 52.4550529,
 8.6225944
+],
+"ratingen": [
+51.2973261,
+6.8493503
 ],
 "rehden": [
 52.6045374,
