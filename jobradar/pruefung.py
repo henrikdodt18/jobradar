@@ -79,6 +79,8 @@ KEINE_STELLE = re.compile(
     r"\?|^(what|how|why|career paths?|from |summer|mehr zu|zur bewerbung|flyer|stellen für|unser |unsere |"
     r"erfahre|lerne|entdecke|so |wie |warum |was |karriere »|traineeprogramm finden|traineejobs)|jobs verfügbar|"
     r"stories?$|erfahrungsbericht|interview mit", re.I)
+INFOSEITE_URL = re.compile(r"/(en|en-[a-z]{2})/.*(career|karriere).*/(graduates?|students?|trainee-?program)|"
+                           r"/(graduates|absolventen|berufseinstieg|einstiegsmoeglichkeiten|einstieg)/?$", re.I)
 # Seiten eines Traineeprogramms sind echte Einstiegsangebote, auch ohne (m/w/d) im Titel
 TRAINEE_PROGRAMM = re.compile(r"^(unser(e|en)?\s+)?(management[- ])?(trainee(s|ship|-?programm?e?|\s+program(me)?)?|"
                               r"graduate\s+program(me)?|einstiegsprogramm)\s*$", re.I)
@@ -100,8 +102,7 @@ def pruefe(j):
     text = j.get("text") or ""
     gruende = []
 
-    programm = bool(TRAINEE_PROGRAMM.match(titel.strip()))
-    if KEINE_STELLE.search(titel) or (j.get("quelle") == "Firmenwebsite" and not GENDER.search(titel) and not programm
+    if KEINE_STELLE.search(titel) or (j.get("quelle") == "Firmenwebsite" and not GENDER.search(titel)
                                        and (len(titel.split()) < 2 or ":" in titel or BERICHT.search(titel))):
         return False, ["✗ keine Stellenanzeige (Artikel/Navigation)"]
     if PRAKTIKUM.search(titel):
@@ -117,6 +118,10 @@ def pruefe(j):
     if VERMITTLER_FIRMA.search(firma) or (not BERATUNG.search(firma) and VERMITTLER_TEXT.search(text[:6000])):
         return False, ["✗ Personalvermittler/Zeitarbeit"]
 
+    # Allgemeine Programm-/Infoseiten (z.B. englische "Graduates"-Seiten) sind keine konkrete Anzeige
+    if (j.get("quelle") == "Firmenwebsite" and not GENDER.search(titel)
+            and (INFOSEITE_URL.search(j.get("url") or "") or (len(text) < 300 and re.search(r"trainee|graduate|programm", titel, re.I)))):
+        return False, ["✗ allgemeine Programmseite, keine konkrete aktuelle Stellenanzeige"]
     if len(text) < 300:
         return None, ["? Anzeigentext nicht lesbar – Studium/Erfahrung ungeprüft"]
 
