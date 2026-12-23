@@ -86,7 +86,7 @@ TRAINEE_PROGRAMM = re.compile(r"^(unser(e|en)?\s+)?(management[- ])?(trainee(s|s
                               r"graduate\s+program(me)?|einstiegsprogramm)\s*$", re.I)
 BERICHT = re.compile(r"career|karriereweg|perspektive|perspective|direction|erfahrung|einblick|insight|"
                      r"story|stories|blog|news|magazin|video|podcast|event|messe|tag der|webinar", re.I)
-GENDER = re.compile(r"\([^)]*[mwdfx]\s*/\s*[mwdfx][^)]*\)|m/w/d|w/m/d|all genders?|\(gn\)|\(d\)|\*in\b|:in\b|/in\b", re.I)
+GENDER = re.compile(r"\([^)]*[mwdfx]\s*/\s*[mwdfx][^)]*\)|m/w/d|w/m/d|all genders?|\(gn\)|\(d\)|\(divers\)|\*in\b|:in\b|/in\b", re.I)
 PRAKTIKUM = re.compile(r"praktik|werkstudent|working student|internship|\bintern\b|ausbildung zu|"
                        r"duales? studium|abschlussarbeit|bachelorand|masterand|thesis", re.I)
 
