@@ -85,7 +85,7 @@ INFOSEITE_URL = re.compile(r"/(en|en-[a-z]{2})/.*(career|karriere).*/(graduates?
 TRAINEE_PROGRAMM = re.compile(r"^(unser(e|en)?\s+)?(management[- ])?(trainee(s|ship|-?programm?e?|\s+program(me)?)?|"
                               r"graduate\s+program(me)?|einstiegsprogramm)\s*$", re.I)
 BERICHT = re.compile(r"career|karriereweg|perspektive|perspective|direction|erfahrung|einblick|insight|"
-                     r"story|stories|blog|news|magazin|video|podcast|event|messe|tag der|webinar", re.I)
+                     r"story|stories|interview|^vom\s|^früher|\bzur führungskraft|blog|news|magazin|video|podcast|event|messe|tag der|webinar", re.I)
 GENDER = re.compile(r"\([^)]*[mwdfx]\s*/\s*[mwdfx][^)]*\)|m/w/d|w/m/d|all genders?|\(gn\)|\(d\)|\(divers\)|\*in\b|:in\b|/in\b", re.I)
 PRAKTIKUM = re.compile(r"praktik|werkstudent|working student|internship|\bintern\b|ausbildung zu|"
                        r"duales? studium|abschlussarbeit|bachelorand|masterand|thesis", re.I)

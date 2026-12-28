@@ -41,7 +41,7 @@ TITEL_HINT_RX = re.compile(
 
 # Links auf Jobbörsen-Empfehlungen ("ähnliche Jobs") sind Stellen anderer Firmen
 FREMD_RX = re.compile(r"get-in-it\.de|related[_-]?jobs|aehnliche|ähnliche|similar[_-]?jobs|"
-                      r"stepstone\.de|indeed\.|monster\.de|kimeta\.de|jobware\.de", re.I)
+                      r"job-treff\.de|stellenanzeigen\.de|jobs\.de/|meinestadt\.de|yourfirm\.de|stepstone\.de|indeed\.|monster\.de|kimeta\.de|jobware\.de", re.I)
 
 MAX_SEITEN = 8
 ZEITBUDGET = 75  # Sekunden pro Website, damit hängende Seiten den Lauf nicht bremsen
